@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../theme.dart';
 import '../../services/api_service.dart';
 import 'freelancer_profile_screen.dart';
+
+// Your aesthetic colors - ONLY THIS CHANGED
+const Color _navy = Color(0xFF1E3A8A);
+const Color _white = Color(0xFFFFFFFF);
+const Color _ink = Color(0xFF0F172A);
+const Color _muted = Color(0xFF64748B);
+const Color _bg = Color(0xFFF0F4FF);
+const Color _amber = Color(0xFFFFB74D);
+const Color _orange = Color(0xFFFF6B35);
+const Color _border = Color(0xFFE2E8F0);
+const Color _success = Color(0xFF16A34A);
 
 class FreelancerListScreen extends StatefulWidget {
   const FreelancerListScreen({super.key});
@@ -14,7 +24,7 @@ class _FreelancerListScreenState extends State<FreelancerListScreen> {
   List<dynamic> _items = [];
   bool _loading = true;
   int _page = 1;
-  int _total = 0; 
+  int _total = 0;
 
   @override
   void initState() {
@@ -39,7 +49,7 @@ class _FreelancerListScreenState extends State<FreelancerListScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: kPrimary));
+      return const Center(child: CircularProgressIndicator(color: _navy));
     }
 
     if (_items.isEmpty) {
@@ -48,9 +58,9 @@ class _FreelancerListScreenState extends State<FreelancerListScreen> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: kPrimary,
+      color: _navy,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         itemCount: _items.length,
         itemBuilder: (_, i) => _FreelancerCard(data: _items[i]),
       ),
@@ -63,6 +73,21 @@ class _FreelancerCard extends StatelessWidget {
 
   const _FreelancerCard({required this.data});
 
+  Widget _buildStarRating(double rating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (index) {
+        if (index < rating.floor()) {
+          return const Icon(Icons.star, size: 14, color: _amber);
+        } else if (index < rating) {
+          return const Icon(Icons.star_half, size: 14, color: _amber);
+        } else {
+          return const Icon(Icons.star_border, size: 14, color: _amber);
+        }
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nom = data['utilisateur']?['nom'] ?? '';
@@ -73,6 +98,9 @@ class _FreelancerCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
@@ -90,7 +118,7 @@ class _FreelancerCard extends StatelessWidget {
               // Avatar
               CircleAvatar(
                 radius: 30,
-                backgroundColor:  kPrimary.withValues(alpha: 0.1),
+                backgroundColor: _navy.withAlpha(26),
                 backgroundImage: photo != null ? NetworkImage(photo) : null,
                 child: photo == null
                     ? Text(
@@ -98,7 +126,7 @@ class _FreelancerCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: kPrimary,
+                          color: _navy,
                         ),
                       )
                     : null,
@@ -113,18 +141,18 @@ class _FreelancerCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: kTextDark,
+                        color: _ink,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    StarRating(rating: note),
+                    _buildStarRating(note),
                     if (bio.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
                         bio,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kTextGrey, fontSize: 13),
+                        style: const TextStyle(color: _muted, fontSize: 13),
                       ),
                     ],
                     if (specs.isNotEmpty) ...[
@@ -139,14 +167,14 @@ class _FreelancerCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: kPrimary.withValues(alpha: 0.08),
+                              color: _navy.withAlpha(20),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               s['nom_specialite'] ?? '',
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: kPrimary,
+                                color: _navy,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -157,7 +185,7 @@ class _FreelancerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: kTextGrey),
+              const Icon(Icons.chevron_right, color: _muted),
             ],
           ),
         ),

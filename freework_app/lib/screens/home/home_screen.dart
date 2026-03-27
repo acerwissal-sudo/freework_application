@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../theme.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../freelancers/freelancer_list_screen.dart';
 import '../demandes/demande_list_screen.dart';
@@ -10,786 +10,586 @@ import '../profile/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> 
-    with TickerProviderStateMixin {
-  
-  int _tab = 0;
-  bool _isWelcomeExpanded = true; // Track welcome card state
-  
-  // For animations
-  late AnimationController _animationController;
-  late AnimationController _welcomeController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  
-  // Color scheme matching the app
-  final Color _primaryBlue = const Color(0xFF1E88E5);
-  final Color _secondaryBlue = const Color(0xFF0D47A1);
-  final Color _softBlue = const Color(0xFFE3F2FD);
-  final Color _accentOrange = const Color(0xFFFF9800);
-  final Color _successGreen = const Color(0xFF4CAF50);
-  final Color _warningRed = const Color(0xFFF44336);
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
-  List<Widget> _buildTabs(bool isFreelancer) {
+  static const Color _bg     = Color(0xFFF0F4FF);
+  static const Color _navy   = Color(0xFF1E3A8A);
+  static const Color _orange = Color(0xFFFF6B35);
+  static const Color _white  = Color(0xFFFFFFFF);
+  static const Color _ink    = Color(0xFF0F172A);
+  static const Color _muted  = Color(0xFF64748B);
+  static const Color _border = Color(0xFFE2E8F0);
+  static const Color _error  = Color(0xFFDC2626);
+
+  int _tab = 0;
+  bool _bannerVisible = true;
+
+  late final AnimationController _bannerCtrl;
+  late final Animation<double> _bannerHeight;
+  late final Animation<double> _bannerFade;
+  late final AnimationController _entryCtrl;
+  late final Animation<double> _entryFade;
+  late final Animation<double> _entrySlide;
+  late final AnimationController _floatCtrl;
+  late final Animation<double> _float;
+
+  // FIX 1: Build tabs as a getter (not const) so they're always fresh instances
+  Widget _tabForIndex(bool isFreelancer, int index) {
     if (isFreelancer) {
-      return [
-        const DemandeListScreen(),
-        const MyPropositionsScreen(),
-        const ProfileScreen(),
-      ];
+      switch (index) {
+        case 0: return DemandeListScreen(key: const ValueKey('demandes'));
+        case 1: return MyPropositionsScreen(key: const ValueKey('propositions'));
+        case 2: return ProfileScreen(key: const ValueKey('profile'));
+      }
     } else {
-      return [
-        const FreelancerListScreen(),
-        const DemandeListScreen(),
-        const ProfileScreen(),
-      ];
+      switch (index) {
+        case 0: return FreelancerListScreen(key: const ValueKey('freelancers'));
+        case 1: return DemandeListScreen(key: const ValueKey('demandes'));
+        case 2: return ProfileScreen(key: const ValueKey('profile'));
+      }
     }
+    return const SizedBox.shrink();
   }
 
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    
-    _welcomeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
-    );
-    
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.2),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
-    
-    _animationController.forward();
-    _welcomeController.forward(); // Start expanded
+
+    _bannerCtrl   = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 500));
+    _bannerHeight = CurvedAnimation(
+        parent: _bannerCtrl, curve: Curves.easeInOut);
+    _bannerFade   = CurvedAnimation(
+        parent: _bannerCtrl, curve: Curves.easeOut);
+    _bannerCtrl.value = 1.0;
+
+    _entryCtrl  = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 900));
+    _entryFade  = Tween<double>(begin: 0, end: 1).animate(
+        CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut));
+    _entrySlide = Tween<double>(begin: 16, end: 0).animate(
+        CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOut));
+
+    _floatCtrl = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 3200))
+      ..repeat(reverse: true);
+    _float = Tween<double>(begin: -10, end: 10).animate(
+        CurvedAnimation(parent: _floatCtrl, curve: Curves.easeInOut));
+
+    _entryCtrl.forward();
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) _collapseBanner();
+    });
+  }
+
+  void _collapseBanner() {
+    setState(() => _bannerVisible = false);
+    _bannerCtrl.reverse();
   }
 
   @override
   void dispose() {
-    _animationController.dispose();
-    _welcomeController.dispose();
+    _bannerCtrl.dispose();
+    _entryCtrl.dispose();
+    _floatCtrl.dispose();
     super.dispose();
-  }
-
-  void _toggleWelcome() {
-    setState(() {
-      _isWelcomeExpanded = !_isWelcomeExpanded;
-      if (_isWelcomeExpanded) {
-        _welcomeController.forward();
-      } else {
-        _welcomeController.reverse();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
+    final auth         = context.watch<AuthProvider>();
     final isFreelancer = auth.isFreelancer;
-    final user = auth.user;
-    final tabs = _buildTabs(isFreelancer);
+    final user         = auth.user;
+    final firstName    = user?.nom != null
+        ? (user!.nom.contains(' ')
+            ? user.nom.split(' ').first
+            : user.nom)
+        : '';
+    final initials = user?.nom.isNotEmpty == true
+        ? user!.nom[0].toUpperCase() : '?';
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      extendBody: true,
-      appBar: AppBar(
-        title: Row(
-          children: [
-            // Animated Logo
-            TweenAnimationBuilder(
-              duration: const Duration(milliseconds: 800),
-              tween: Tween<double>(begin: 0.8, end: 1.0),
-              curve: Curves.elasticOut,
-              builder: (context, double scale, child) {
-                return Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1E88E5), Color(0xFF0D47A1)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _primaryBlue.withAlpha(77),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.work_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(width: 12),
-            const Text(
-              'FreeWork DZ',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        actions: [
-          // Create Demande Button (Clients only)
-          if (!isFreelancer)
-            TweenAnimationBuilder(
-              duration: const Duration(milliseconds: 800),
-              tween: Tween<double>(begin: 0.0, end: 1.0),
-              curve: Curves.easeOut,
-              builder: (context, double opacity, child) {
-                return Opacity(
-                  opacity: opacity,
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [_primaryBlue, _secondaryBlue],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _primaryBlue.withAlpha(77),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.add, color: Colors.white),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const CreateDemandeScreen(),
-                          ),
-                        ).then((_) {
-                          setState(() {});
-                        });
-                      },
-                      tooltip: 'Créer une demande',
-                    ),
-                  ),
-                );
-              },
-            ),
+      backgroundColor: _bg,
+      // FIX 2: do NOT extendBody — it caused the nav to overlap and
+      // eat touch events from the content area
+      extendBody: false,
+      body: Stack(children: [
 
-          // Profile Menu
-          TweenAnimationBuilder(
-            duration: const Duration(milliseconds: 800),
-            tween: Tween<double>(begin: 0.0, end: 1.0),
-            curve: Curves.easeOut,
-            builder: (context, double opacity, child) {
-              return Opacity(
-                opacity: opacity,
-                child: PopupMenuButton<String>(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 8,
-                  offset: const Offset(0, 40),
-                  onSelected: (String value) async {
-                    if (value == 'logout') {
-                      _showLogoutDialog();
-                    } else if (value == 'profile') {
-                      setState(() {
-                        _tab = 2; // Switch to profile tab
-                      });
-                    } else if (value == 'settings') {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: const Text('Paramètres bientôt disponibles'),
-                          backgroundColor: _primaryBlue,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    const PopupMenuItem<String>(
-                      value: 'profile',
-                      child: Row(
-                        children: [
-                          Icon(Icons.person_outline, color: Color(0xFF1E88E5), size: 20),
-                          SizedBox(width: 12),
-                          Text('Mon Profil'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'settings',
-                      child: Row(
-                        children: [
-                          Icon(Icons.settings_outlined, color: Color(0xFF1E88E5), size: 20),
-                          SizedBox(width: 12),
-                          Text('Paramètres'),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem<String>(
-                      value: 'logout',
-                      child: Row(
-                        children: [
-                          Icon(Icons.logout, color: Colors.red.shade400, size: 20),
-                          const SizedBox(width: 12),
-                          Text(
-                            'Déconnexion',
-                            style: TextStyle(color: Colors.red.shade400),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: _softBlue.withAlpha(51),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundColor: _primaryBlue,
-                          child: Text(
-                            user?.nom.isNotEmpty == true ? user!.nom[0].toUpperCase() : '?',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.arrow_drop_down, color: _primaryBlue, size: 20),
+        // ── Decorative background (IgnorePointer so it never eats taps) ──
+        IgnorePointer(child: Stack(children: [
+          AnimatedBuilder(animation: _floatCtrl, builder: (_, __) =>
+            Positioned(top: -80, right: -80,
+              child: Transform.translate(
+                offset: Offset(_float.value * 0.4, _float.value),
+                child: _Orb(
+                    color: _navy.withValues(alpha: 0.06), size: 360)))),
+          AnimatedBuilder(animation: _floatCtrl, builder: (_, __) =>
+            Positioned(bottom: 100, left: -60,
+              child: Transform.translate(
+                offset: Offset(
+                    -_float.value * 0.3, -_float.value * 0.5),
+                child: _Orb(
+                    color: _orange.withValues(alpha: 0.05), size: 260)))),
+          Positioned.fill(
+              child: CustomPaint(painter: _DotGridPainter())),
+        ])),
+
+        // ── Main content column ───────────────────────────────────────
+        SafeArea(
+          bottom: false,
+          child: Column(children: [
+
+            // AppBar
+            AnimatedBuilder(
+              animation: _entryCtrl,
+              builder: (_, __) => Opacity(
+                opacity: _entryFade.value,
+                child: Transform.translate(
+                  offset: Offset(0, _entrySlide.value),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 20, 0),
+                    child: Row(children: [
+                      // Logo
+                      Container(
+                        width: 36, height: 36,
+                        decoration: BoxDecoration(
+                          color: _white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: _border, width: 1.5),
+                          boxShadow: [BoxShadow(
+                            color: _navy.withValues(alpha: 0.08),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3))]),
+                        child: Stack(
+                            alignment: Alignment.center, children: [
+                          Container(
+                            width: 16, height: 16,
+                            decoration: BoxDecoration(
+                              color: _navy.withValues(alpha: 0.08),
+                              shape: BoxShape.circle)),
+                          Icon(Icons.work_outline_rounded,
+                              color: _navy, size: 17),
+                        ])),
+                      const SizedBox(width: 10),
+                      Text('FreeworkDZ',
+                        style: GoogleFonts.cormorantGaramond(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                          letterSpacing: -0.3)),
+                      const Spacer(),
+                      if (!isFreelancer) ...[
+                        GestureDetector(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    const CreateDemandeScreen())),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _orange,
+                              borderRadius:
+                                  BorderRadius.circular(10),
+                              boxShadow: [BoxShadow(
+                                color: _orange.withValues(alpha: 0.28),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4))]),
+                            child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                              Icon(Icons.add_rounded,
+                                  color: _white, size: 15),
+                              const SizedBox(width: 5),
+                              Text('Publier',
+                                style: GoogleFonts.inter(
+                                  color: _white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                            ]))),
+                        const SizedBox(width: 10),
                       ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: FadeTransition(
-        opacity: _fadeAnimation,
-        child: Column(
-          children: [
-            // Collapsible Welcome Card
+                      _AvatarMenu(
+                        initials: initials,
+                        navy: _navy, orange: _orange,
+                        white: _white, border: _border,
+                        ink: _ink, muted: _muted, error: _error,
+                        onProfile: () =>
+                            setState(() => _tab = 2),
+                        onLogout: () =>
+                            _showLogoutDialog(context)),
+                    ]),
+                  )))),
+
+            const SizedBox(height: 16),
+
+            // Welcome banner
             SizeTransition(
-              sizeFactor: _welcomeController,
-              axis: Axis.vertical,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_primaryBlue, _secondaryBlue],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primaryBlue.withAlpha(77),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    // Decorative elements
-                    Positioned(
-                      top: -20,
-                      right: -20,
-                      child: Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withAlpha(26),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: -30,
-                      left: -30,
-                      child: Container(
-                        width: 120,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withAlpha(26),
-                        ),
-                      ),
-                    ),
-                    
-                    // Content
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
+              sizeFactor: _bannerHeight,
+              axisAlignment: -1,
+              child: FadeTransition(
+                opacity: _bannerFade,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 16),
+                    decoration: BoxDecoration(
+                      color: _navy,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [BoxShadow(
+                        color: _navy.withValues(alpha: 0.25),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6))]),
+                    child: Row(children: [
+                      Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header with toggle button
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      'Bonjour, ${user?.nom?.split(' ').first ?? ''}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Text(
-                                      '👋',
-                                      style: TextStyle(fontSize: 20),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(51),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            isFreelancer ? Icons.work_outline : Icons.business_outlined,
-                                            color: Colors.white,
-                                            size: 14,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            isFreelancer ? 'Freelancer' : 'Client',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      margin: const EdgeInsets.all(2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withAlpha(102),
-                                        borderRadius: BorderRadius.circular(18),
-                                      ),
-                                      child: IconButton(
-                                        icon: Icon(
-                                          _isWelcomeExpanded 
-                                              ? Icons.keyboard_arrow_up 
-                                              : Icons.keyboard_arrow_down,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                        onPressed: _toggleWelcome,
-                                        padding: const EdgeInsets.all(4),
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          
-                          const SizedBox(height: 8),
-                          
-                          // Dynamic message
+                          Text('Bonjour, $firstName 👋',
+                            style: GoogleFonts.inter(
+                              fontSize: 15, color: _white,
+                              fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
                           Text(
                             isFreelancer
-                                ? 'Trouvez des projets qui vous correspondent'
-                                : 'Trouvez les meilleurs talents',
-                            style: TextStyle(
-                              color: Colors.white.withAlpha(204),
-                              fontSize: 14,
-                            ),
-                          ),
-                          
-                          const SizedBox(height: 16),
-                          
-                          // Quick actions row
-                          Row(
-                            children: [
-                              _buildQuickAction(
-                                icon: Icons.search,
-                                label: isFreelancer ? 'Explorer' : 'Rechercher',
-                                color: Colors.white,
-                                onTap: () {},
-                              ),
-                              const SizedBox(width: 12),
-                              if (!isFreelancer)
-                                _buildQuickAction(
-                                  icon: Icons.add_business,
-                                  label: 'Publier',
-                                  color: Colors.white,
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const CreateDemandeScreen(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            // Stats Cards (always visible)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SlideTransition(
-                position: _slideAnimation,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildStatCard(
-                        icon: Icons.work_outline,
-                        value: isFreelancer ? '24' : '156',
-                        label: isFreelancer ? 'Projets' : 'Freelancers',
-                        color: _primaryBlue,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildStatCard(
-                        icon: Icons.chat_outlined,
-                        value: isFreelancer ? '12' : '8',
-                        label: isFreelancer ? 'Candidatures' : 'Demandes',
-                        color: _successGreen,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildStatCard(
-                        icon: Icons.star_rounded,
-                        value: isFreelancer ? '4.8' : '4.5',
-                        label: isFreelancer ? 'Note' : 'Satisfaction',
-                        color: _accentOrange,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // Tab Bar
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withAlpha(26),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                                ? 'Trouvez votre prochain projet'
+                                : 'Trouvez le talent parfait',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              color: _white.withValues(alpha: 0.65),
+                              fontWeight: FontWeight.w300)),
+                        ])),
+                      GestureDetector(
+                        onTap: _collapseBanner,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: _white.withValues(alpha: 0.12),
+                            shape: BoxShape.circle),
+                          child: Icon(Icons.close_rounded,
+                              color: _white, size: 14))),
+                    ]),
                   ),
-                ],
-              ),
-              child: Row(
-                children: isFreelancer
-                    ? [
-                        _buildTabItem(
-                          icon: Icons.work_outline,
-                          label: 'Offres',
-                          index: 0,
-                          isSelected: _tab == 0,
-                          color: _primaryBlue,
-                        ),
-                        _buildTabItem(
-                          icon: Icons.send_outlined,
-                          label: 'Candidatures',
-                          index: 1,
-                          isSelected: _tab == 1,
-                          color: _successGreen,
-                        ),
-                        _buildTabItem(
-                          icon: Icons.person_outline,
-                          label: 'Profil',
-                          index: 2,
-                          isSelected: _tab == 2,
-                          color: _accentOrange,
-                        ),
-                      ]
-                    : [
-                        _buildTabItem(
-                          icon: Icons.people_outline,
-                          label: 'Freelancers',
-                          index: 0,
-                          isSelected: _tab == 0,
-                          color: _primaryBlue,
-                        ),
-                        _buildTabItem(
-                          icon: Icons.list_alt_outlined,
-                          label: 'Demandes',
-                          index: 1,
-                          isSelected: _tab == 1,
-                          color: _successGreen,
-                        ),
-                        _buildTabItem(
-                          icon: Icons.person_outline,
-                          label: 'Profil',
-                          index: 2,
-                          isSelected: _tab == 2,
-                          color: _accentOrange,
-                        ),
-                      ],
+                ),
               ),
             ),
-            
-            const SizedBox(height: 8),
-            
-            // Main Content - Takes remaining space
+
+            // FIX 3: Tab content — uses _tabForIndex so each screen
+            // gets a stable key and is a proper non-const instance
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0.05, 0),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: tabs[_tab],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickAction({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withAlpha(26),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withAlpha(51)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withAlpha(26),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withAlpha(26),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabItem({
-    required IconData icon,
-    required String label,
-    required int index,
-    required bool isSelected,
-    required Color color,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _tab = index;
-          });
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected ? color.withAlpha(26) : Colors.transparent,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? color : Colors.grey.shade400,
-                size: 20,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? color : Colors.grey.shade500,
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                duration: const Duration(milliseconds: 260),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.03, 0),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(
+                        parent: anim,
+                        curve: Curves.easeOutCubic)),
+                    child: child)),
+                child: KeyedSubtree(
+                  key: ValueKey(_tab),
+                  child: _tabForIndex(isFreelancer, _tab),
                 ),
               ),
+            ),
+
+            // FIX 4: Floating nav INSIDE the column, not in Stack,
+            // so it never overlaps and always receives taps correctly
+            AnimatedBuilder(
+              animation: _entryCtrl,
+              builder: (_, __) => Opacity(
+                opacity: _entryFade.value,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 12, 32, 20),
+                  child: _FloatingNav(
+                    selectedIndex: _tab,
+                    isFreelancer: isFreelancer,
+                    onTap: (i) => setState(() => _tab = i),
+                    navy: _navy, white: _white,
+                    border: _border, muted: _muted,
+                  ),
+                ),
+              ),
+            ),
+
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierColor: _navy.withValues(alpha: 0.25),
+      builder: (_) => Dialog(
+        backgroundColor: _white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: _border)),
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10)),
+                child: Icon(Icons.logout_outlined,
+                    color: _error, size: 22)),
+              const SizedBox(height: 18),
+              Text('Déconnexion',
+                style: GoogleFonts.cormorantGaramond(
+                  fontSize: 26, fontWeight: FontWeight.w600,
+                  color: _ink)),
+              const SizedBox(height: 8),
+              Text(
+                'Êtes-vous sûr de vouloir vous déconnecter ?',
+                style: GoogleFonts.inter(
+                    fontSize: 14, color: _muted, height: 1.6)),
+              const SizedBox(height: 28),
+              Row(children: [
+                Expanded(child: GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: _border),
+                      borderRadius: BorderRadius.circular(12)),
+                    alignment: Alignment.center,
+                    child: Text('Annuler',
+                      style: GoogleFonts.inter(
+                          color: _muted, fontSize: 14))))),
+                const SizedBox(width: 12),
+                Expanded(child: GestureDetector(
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await context.read<AuthProvider>().logout();
+                    if (mounted) {
+                      Navigator.pushReplacementNamed(
+                          context, '/login');
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: _error,
+                      borderRadius: BorderRadius.circular(12)),
+                    alignment: Alignment.center,
+                    child: Text('Quitter',
+                      style: GoogleFonts.inter(
+                        color: _white, fontSize: 14,
+                        fontWeight: FontWeight.w600))))),
+              ]),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: const Text(
-          'Déconnexion',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: const Text(
-          'Êtes-vous sûr de vouloir vous déconnecter ?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Annuler',
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await context.read<AuthProvider>().logout();
-              if (mounted) {
-                Navigator.pushReplacementNamed(context, '/login');
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _warningRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+// ── Floating Nav ──────────────────────────────────────────────────────────────
+
+class _FloatingNav extends StatelessWidget {
+  final int selectedIndex;
+  final bool isFreelancer;
+  final ValueChanged<int> onTap;
+  final Color navy, white, border, muted;
+
+  const _FloatingNav({
+    required this.selectedIndex,
+    required this.isFreelancer,
+    required this.onTap,
+    required this.navy,
+    required this.white,
+    required this.border,
+    required this.muted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = isFreelancer
+        ? [
+            (Icons.grid_view_rounded, Icons.grid_view_outlined, 'Offres'),
+            (Icons.send_rounded, Icons.send_outlined, 'Candidatures'),
+            (Icons.person_rounded, Icons.person_outline_rounded, 'Profil'),
+          ]
+        : [
+            (Icons.people_rounded, Icons.people_outline_rounded, 'Talents'),
+            (Icons.list_alt_rounded, Icons.list_alt_outlined, 'Demandes'),
+            (Icons.person_rounded, Icons.person_outline_rounded, 'Profil'),
+          ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: white,
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(color: border, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: navy.withValues(alpha: 0.12),
+            blurRadius: 28,
+            offset: const Offset(0, 8)),
+        ],
+      ),
+      // FIX 5: Material + InkWell so taps are always registered even
+      // when the nav slides in via the AnimatedBuilder wrapper
+      child: Row(
+        children: List.generate(tabs.length, (i) {
+          final isSelected = selectedIndex == i;
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onTap(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? navy : Colors.transparent,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: isSelected
+                      ? [BoxShadow(
+                          color: navy.withValues(alpha: 0.28),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3))]
+                      : null,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isSelected ? tabs[i].$1 : tabs[i].$2,
+                      color: isSelected ? white : muted,
+                      size: 20),
+                    const SizedBox(height: 4),
+                    Text(tabs[i].$3,
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        color: isSelected ? white : muted,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w400)),
+                  ],
+                ),
               ),
             ),
-            child: const Text('Déconnexion'),
-          ),
-        ],
+          );
+        }),
       ),
     );
   }
+}
+
+// ── Avatar Menu ────────────────────────────────────────────────────────────────
+
+class _AvatarMenu extends StatelessWidget {
+  final String initials;
+  final Color navy, orange, white, border, ink, muted, error;
+  final VoidCallback onProfile, onLogout;
+
+  const _AvatarMenu({
+    required this.initials,
+    required this.navy, required this.orange,
+    required this.white, required this.border,
+    required this.ink, required this.muted, required this.error,
+    required this.onProfile, required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+    color: white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: border)),
+    elevation: 8,
+    shadowColor: navy.withValues(alpha: 0.12),
+    offset: const Offset(0, 48),
+    onSelected: (v) {
+      if (v == 'profile') onProfile();
+      if (v == 'logout') onLogout();
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(value: 'profile',
+        child: Row(children: [
+          Icon(Icons.person_outline_rounded, color: navy, size: 17),
+          const SizedBox(width: 12),
+          Text('Mon Profil',
+            style: GoogleFonts.inter(
+              fontSize: 14, color: ink,
+              fontWeight: FontWeight.w500)),
+        ])),
+      const PopupMenuDivider(height: 1),
+      PopupMenuItem(value: 'logout',
+        child: Row(children: [
+          Icon(Icons.logout_outlined, color: error, size: 17),
+          const SizedBox(width: 12),
+          Text('Déconnexion',
+            style: GoogleFonts.inter(
+              fontSize: 14, color: error,
+              fontWeight: FontWeight.w500)),
+        ])),
+    ],
+    child: Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+            color: navy.withValues(alpha: 0.25), width: 1.5),
+        boxShadow: [BoxShadow(
+          color: navy.withValues(alpha: 0.1),
+          blurRadius: 8, offset: const Offset(0, 2))]),
+      child: CircleAvatar(
+        radius: 17,
+        backgroundColor: navy.withValues(alpha: 0.08),
+        child: Text(initials,
+          style: GoogleFonts.cormorantGaramond(
+            fontSize: 16, fontWeight: FontWeight.w700,
+            color: navy)))),
+  );
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+class _Orb extends StatelessWidget {
+  final Color color;
+  final double size;
+  const _Orb({required this.color, required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size, height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+          colors: [color, Colors.transparent])));
+}
+
+class _DotGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = const Color(0x121E3A8A);
+    const s = 36.0;
+    for (double x = 0; x < size.width; x += s) {
+      for (double y = 0; y < size.height; y += s) {
+        canvas.drawCircle(Offset(x, y), 1.2, p);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(_) => false;
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../theme.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../evaluations/evaluation_screen.dart';
@@ -17,40 +17,39 @@ class FreelancerProfileScreen extends StatefulWidget {
 class _FreelancerProfileScreenState extends State<FreelancerProfileScreen> 
     with TickerProviderStateMixin {
   
+  // Your exact aesthetic colors from profile screen
+  static const Color _bg      = Color(0xFFF0F4FF);
+  static const Color _navy    = Color(0xFF1E3A8A);
+  static const Color _orange  = Color(0xFFFF6B35);
+  static const Color _white   = Color(0xFFFFFFFF);
+  static const Color _ink     = Color(0xFF0F172A);
+  static const Color _muted   = Color(0xFF64748B);
+  static const Color _border  = Color(0xFFE2E8F0);
+  
   Map<String, dynamic>? _data;
   bool _loading = true;
   bool _isFavorite = false;
-  bool _isFollowing = false;
   
   // For animations
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  
-  // Color scheme
-  final Color _primaryBlue = const Color(0xFF1E88E5);
-  final Color _secondaryBlue = const Color(0xFF0D47A1);
-  final Color _softBlue = const Color(0xFFE3F2FD);
-  final Color _lightBlue = const Color(0xFFBBDEFB);
-  final Color _accentPurple = const Color(0xFF7B1FA2);
-  final Color _accentTeal = const Color(0xFF00796B);
+  late Animation<double> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 800),
     );
     
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
     
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
+    _slideAnimation = Tween<double>(begin: 18, end: 0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+    );
     
     _load();
   }
@@ -78,17 +77,19 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
+        backgroundColor: _bg,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(_primaryBlue),
+                valueColor: AlwaysStoppedAnimation<Color>(_navy),
+                strokeWidth: 2,
               ),
               const SizedBox(height: 16),
               Text(
                 'Chargement du profil...',
-                style: TextStyle(color: Colors.grey.shade600),
+                style: GoogleFonts.inter(color: _muted, fontSize: 14),
               ),
             ],
           ),
@@ -98,38 +99,75 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
 
     if (_data == null) {
       return Scaffold(
+        backgroundColor: _bg,
         body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, size: 64, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
-              Text(
-                'Freelancer introuvable',
-                style: TextStyle(
-                  fontSize: 18,
-                  color: Colors.grey.shade700,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Ce profil n\'existe pas ou a été supprimé',
-                style: TextStyle(color: Colors.grey.shade500),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(40),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: _navy.withOpacity(0.07),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.error_outline,
+                    size: 40,
+                    color: _navy.withOpacity(0.4),
                   ),
                 ),
-                child: const Text('Retour'),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Text(
+                  'Freelancer introuvable',
+                  style: GoogleFonts.cormorantGaramond(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Ce profil n\'existe pas ou a été supprimé',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    color: _muted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _navy,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _navy.withOpacity(0.22),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      'Retour',
+                      style: GoogleFonts.inter(
+                        color: _white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -148,634 +186,520 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
     final auth = context.read<AuthProvider>();
 
     return Scaffold(
-      body: FadeTransition(
-        opacity: _fadeAnimation,
-        child: CustomScrollView(
-          slivers: [
-            // Enhanced Header with Parallax Effect
-            SliverAppBar(
-              expandedHeight: 320,
-              pinned: true,
-              stretch: true,
-              backgroundColor: _primaryBlue,
-              flexibleSpace: FlexibleSpaceBar(
-                stretchModes: const [StretchMode.zoomBackground],
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Animated gradient background
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            _secondaryBlue,
-                            _primaryBlue,
-                            _lightBlue,
-                          ],
-                          stops: const [0.0, 0.6, 1.0],
+      backgroundColor: _bg,
+      body: Stack(
+        children: [
+          // Decorative orb
+          Positioned(
+            top: -60,
+            right: -60,
+            child: _Orb(color: _navy.withOpacity(0.05), size: 280),
+          ),
+          Positioned.fill(
+            child: CustomPaint(painter: _DotGridPainter()),
+          ),
+
+          AnimatedBuilder(
+            animation: _animationController,
+            builder: (_, __) => Opacity(
+              opacity: _fadeAnimation.value,
+              child: Transform.translate(
+                offset: Offset(0, _slideAnimation.value),
+                child: CustomScrollView(
+                  slivers: [
+                    // App Bar
+                    SliverAppBar(
+                      expandedHeight: 280,
+                      pinned: true,
+                      backgroundColor: _bg,
+                      elevation: 0,
+                      leading: IconButton(
+                        icon: Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 17,
+                          color: _ink,
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      title: Text(
+                        'Profil',
+                        style: GoogleFonts.cormorantGaramond(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
                         ),
                       ),
-                    ),
-                    
-                    // Decorative circles
-                    Positioned(
-                      top: -50,
-                      right: -30,
-                      child: Container(
-                        width: 200,
-                        height: 200,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withAlpha(26),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: -60,
-                      left: -40,
-                      child: Container(
-                        width: 250,
-                        height: 250,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withAlpha(26),
-                        ),
-                      ),
-                    ),
-                    
-                    // Profile content
-                    Positioned(
-                      bottom: 30,
-                      left: 0,
-                      right: 0,
-                      child: Column(
-                        children: [
-                          // Profile image with glow effect
-                          Hero(
-                            tag: 'profile-${widget.id}',
-                            child: Container(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.white.withAlpha(102),
-                                    blurRadius: 25,
-                                    spreadRadius: 5,
-                                  ),
-                                  BoxShadow(
-                                    color: _primaryBlue.withAlpha(102),
-                                    blurRadius: 30,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
+                      centerTitle: false,
+                      actions: [
+                        IconButton(
+                          icon: Icon(
+                            _isFavorite ? Icons.favorite : Icons.favorite_border,
+                            color: _orange,
+                            size: 22,
+                          ),
+                          onPressed: () {
+                            setState(() => _isFavorite = !_isFavorite);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  _isFavorite ? 'Ajouté aux favoris' : 'Retiré des favoris',
+                                  style: GoogleFonts.inter(color: _white),
+                                ),
+                                backgroundColor: _navy,
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
-                              child: CircleAvatar(
-                                radius: 65,
-                                backgroundColor: Colors.white,
-                                backgroundImage: photo != null 
-                                    ? NetworkImage(photo) 
-                                    : null,
-                                child: photo == null
-                                    ? Text(
-                                        nom.isNotEmpty ? nom[0].toUpperCase() : '?',
-                                        style: TextStyle(
-                                          fontSize: 45,
-                                          color: _primaryBlue,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      )
-                                    : null,
-                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      flexibleSpace: FlexibleSpaceBar(
+                        background: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                _navy.withOpacity(0.03),
+                                _orange.withOpacity(0.03),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          
-                          // Name with gradient text
-                          ShaderMask(
-                            shaderCallback: (bounds) => LinearGradient(
-                              colors: [Colors.white, Colors.white70],
-                            ).createShader(bounds),
-                            child: Text(
-                              nom,
-                              style: const TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ),
-                          
-                          const SizedBox(height: 8),
-                          
-                          // Rating with count
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Stack(
                             children: [
-                              ...List.generate(5, (i) {
-                                return Icon(
-                                  i < note.floor() 
-                                      ? Icons.star_rounded 
-                                      : (i < note ? Icons.star_half_rounded : Icons.star_outline_rounded),
-                                  color: Colors.amber,
-                                  size: 24,
-                                );
-                              }),
-                              const SizedBox(width: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withAlpha(51),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '$totalEvaluations avis',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              Positioned(
+                                bottom: 30,
+                                left: 0,
+                                right: 0,
+                                child: Column(
+                                  children: [
+                                    // Avatar
+                                    Container(
+                                      width: 100,
+                                      height: 100,
+                                      decoration: BoxDecoration(
+                                        color: _white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _navy.withOpacity(0.2),
+                                          width: 2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: _navy.withOpacity(0.1),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 6),
+                                          ),
+                                        ],
+                                      ),
+                                      child: photo != null
+                                          ? ClipOval(
+                                              child: Image.network(
+                                                photo,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          : Center(
+                                              child: Text(
+                                                nom.isNotEmpty ? nom[0].toUpperCase() : '?',
+                                                style: GoogleFonts.cormorantGaramond(
+                                                  fontSize: 36,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _navy,
+                                                ),
+                                              ),
+                                            ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    
+                                    // Name
+                                    Text(
+                                      nom,
+                                      style: GoogleFonts.cormorantGaramond(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w700,
+                                        color: _ink,
+                                      ),
+                                    ),
+                                    
+                                    const SizedBox(height: 8),
+                                    
+                                    // Rating
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        ...List.generate(5, (i) {
+                                          return Icon(
+                                            i < note.floor()
+                                                ? Icons.star_rounded
+                                                : (i < note ? Icons.star_half_rounded : Icons.star_border_rounded),
+                                            color: _orange,
+                                            size: 20,
+                                          );
+                                        }),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _navy.withOpacity(0.07),
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '$totalEvaluations avis',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: _navy,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                      ),
+                    ),
+
+                    // Main Content
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 110),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          // Quick Stats
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
+                            decoration: BoxDecoration(
+                              color: _white,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: _border, width: 1.5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _navy.withOpacity(0.05),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _StatItem(
+                                  value: '${specs.length}',
+                                  label: 'Spécialités',
+                                  icon: Icons.work_outline_rounded,
+                                ),
+                                Container(width: 1, height: 36, color: _border),
+                                _StatItem(
+                                  value: note.toStringAsFixed(1),
+                                  label: 'Note',
+                                  icon: Icons.star_rounded,
+                                ),
+                                Container(width: 1, height: 36, color: _border),
+                                _StatItem(
+                                  value: '$totalEvaluations',
+                                  label: 'Avis',
+                                  icon: Icons.chat_bubble_outline_rounded,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // Contact Card
+                          Container(
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: _white,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: _border, width: 1.5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _navy.withOpacity(0.05),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: _navy.withOpacity(0.07),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(
+                                        Icons.email_outlined,
+                                        color: _navy,
+                                        size: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Contact',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: _ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Icon(Icons.email_outlined, size: 14, color: _muted),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        email,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          color: _ink,
+                                        ),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Fonctionnalité à venir',
+                                              style: GoogleFonts.inter(color: _white),
+                                            ),
+                                            backgroundColor: _navy,
+                                            behavior: SnackBarBehavior.floating,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: _navy.withOpacity(0.07),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Icon(
+                                          Icons.send_outlined,
+                                          color: _navy,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // Bio Section
+                          if (bio.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildSection(
+                              title: 'À propos',
+                              icon: Icons.info_outline,
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFF),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _border, width: 1.5),
+                                ),
+                                child: Text(
+                                  bio,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    color: _ink,
+                                    height: 1.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // Portfolio Section
+                          if (portfolio.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildSection(
+                              title: 'Portfolio',
+                              icon: Icons.link_outlined,
+                              child: GestureDetector(
+                                onTap: () {
+                                  // Open URL
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFF),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: _border, width: 1.5),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.link_outlined, color: _navy, size: 18),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          portfolio,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 14,
+                                            color: _navy,
+                                            fontWeight: FontWeight.w500,
+                                            decoration: TextDecoration.underline,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          // Specialties Section
+                          if (specs.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildSection(
+                              title: 'Spécialités',
+                              icon: Icons.sell_outlined,
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: specs.map((s) {
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _navy.withOpacity(0.07),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _navy.withOpacity(0.2),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      s['nom_specialite'] ?? '',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: _navy,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ],
+
+                          // Evaluations Section
+                          const SizedBox(height: 14),
+                          _buildSection(
+                            title: 'Avis clients',
+                            icon: Icons.rate_review_outlined,
+                            badge: '${evals.length}',
+                            child: evals.isEmpty
+                                ? _buildEmptyEvaluations()
+                                : Column(
+                                    children: evals.map((e) => _EvalCard(e: e)).toList(),
+                                  ),
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          // Action Buttons
+                          if (auth.isClient) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildActionButton(
+                                    label: 'Message',
+                                    icon: Icons.message_outlined,
+                                    isOutlined: true,
+                                    onPressed: () {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Fonctionnalité à venir',
+                                            style: GoogleFonts.inter(color: _white),
+                                          ),
+                                          backgroundColor: _navy,
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildActionButton(
+                                    label: 'Contacter',
+                                    icon: Icons.handshake_outlined,
+                                    isOutlined: false,
+                                    onPressed: () {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Fonctionnalité à venir',
+                                            style: GoogleFonts.inter(color: _white),
+                                          ),
+                                          backgroundColor: _navy,
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _buildActionButton(
+                              label: 'Évaluer ce freelancer',
+                              icon: Icons.star_outline,
+                              isOutlined: false,
+                              fullWidth: true,
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => EvaluationScreen(
+                                      freelancerId: widget.id,
+                                      freelancerNom: nom,
+                                    ),
+                                  ),
+                                ).then((_) => _load());
+                              },
+                            ),
+                          ],
+                        ]),
                       ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                // Favorite button
-                IconButton(
-                  icon: Icon(
-                    _isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                  onPressed: () {
-                    setState(() => _isFavorite = !_isFavorite);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            Icon(
-                              _isFavorite ? Icons.favorite : Icons.favorite_border,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isFavorite 
-                                  ? 'Ajouté aux favoris' 
-                                  : 'Retiré des favoris',
-                            ),
-                          ],
-                        ),
-                        backgroundColor: _primaryBlue,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                // Share button
-                IconButton(
-                  icon: const Icon(Icons.share, color: Colors.white, size: 26),
-                  onPressed: () {
-                    // Implement share functionality
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Lien copié dans le presse-papiers'),
-                        backgroundColor: _primaryBlue,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-            
-            // Main Content
-            SliverToBoxAdapter(
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(30),
-                    topRight: Radius.circular(30),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 10),
-                      
-                      // Quick Stats Row
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 24),
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [_softBlue, Colors.white],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: _softBlue),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _softBlue.withAlpha(102),
-                              blurRadius: 15,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildStatItem(
-                              icon: Icons.work_outline,
-                              value: '${specs.length}',
-                              label: 'Spécialités',
-                              color: _primaryBlue,
-                            ),
-                            Container(
-                              height: 40,
-                              width: 1,
-                              color: Colors.grey.shade300,
-                            ),
-                            _buildStatItem(
-                              icon: Icons.star_outline,
-                              value: note.toStringAsFixed(1),
-                              label: 'Note',
-                              color: Colors.amber.shade700,
-                            ),
-                            Container(
-                              height: 40,
-                              width: 1,
-                              color: Colors.grey.shade300,
-                            ),
-                            _buildStatItem(
-                              icon: Icons.comment_outlined,
-                              value: '$totalEvaluations',
-                              label: 'Avis',
-                              color: _accentTeal,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Contact Information Card
-                      _buildContactCard(email, _primaryBlue, _softBlue),
-
-                      const SizedBox(height: 24),
-
-                      // Bio Section
-                      if (bio.isNotEmpty)
-                        _buildSection(
-                          title: 'À propos',
-                          icon: Icons.info_outline,
-                          color: _primaryBlue,
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: _softBlue.withAlpha(51),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: _softBlue),
-                            ),
-                            child: Text(
-                              bio,
-                              style: TextStyle(
-                                color: Colors.grey.shade800,
-                                height: 1.6,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                      // Portfolio Section
-                      if (portfolio.isNotEmpty)
-                        _buildSection(
-                          title: 'Portfolio',
-                          icon: Icons.link,
-                          color: _accentPurple,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [_softBlue.withAlpha(51), Colors.white],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: _softBlue),
-                            ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(16),
-                              leading: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: _accentPurple.withAlpha(26),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.link,
-                                  color: _accentPurple,
-                                  size: 24,
-                                ),
-                              ),
-                              title: Text(
-                                portfolio,
-                                style: TextStyle(
-                                  color: _accentPurple,
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.underline,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: const Text(
-                                'Cliquez pour visiter le portfolio',
-                                style: TextStyle(fontSize: 12),
-                              ),
-                              trailing: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: _accentPurple.withAlpha(26),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.open_in_new,
-                                  color: _accentPurple,
-                                  size: 20,
-                                ),
-                              ),
-                              onTap: () {
-                                // Open URL
-                              },
-                            ),
-                          ),
-                        ),
-
-                      // Specialties Section
-                      if (specs.isNotEmpty)
-                        _buildSection(
-                          title: 'Spécialités',
-                          icon: Icons.sell_outlined,
-                          color: _accentTeal,
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: specs.map((s) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      _primaryBlue,
-                                      _secondaryBlue,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(25),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: _primaryBlue.withAlpha(51),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  s['nom_specialite'] ?? '',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-
-                      // Evaluations Section
-                      _buildSection(
-                        title: 'Avis clients',
-                        icon: Icons.rate_review_outlined,
-                        color: Colors.amber.shade700,
-                        badge: '${evals.length}',
-                        child: evals.isEmpty
-                            ? _buildEmptyEvaluations(_softBlue)
-                            : Column(
-                                children: evals.map((e) => _EvalCard(
-                                  e: e,
-                                  primaryBlue: _primaryBlue,
-                                  softBlue: _softBlue,
-                                )).toList(),
-                              ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // Action Buttons
-                      if (auth.isClient) ...[
-                        Row(
-                          children: [
-                            // Message button
-                            Expanded(
-                              child: _buildActionButton(
-                                label: 'Message',
-                                icon: Icons.message_outlined,
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('Fonctionnalité à venir'),
-                                      backgroundColor: _primaryBlue,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                isOutlined: true,
-                                color: _primaryBlue,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            // Hire button
-                            Expanded(
-                              child: _buildActionButton(
-                                label: 'Contacter',
-                                icon: Icons.handshake_outlined,
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('Fonctionnalité à venir'),
-                                      backgroundColor: _primaryBlue,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                isOutlined: false,
-                                color: _primaryBlue,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        // Rate button
-                        _buildActionButton(
-                          label: 'Évaluer ce freelancer',
-                          icon: Icons.star_outline,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => EvaluationScreen(
-                                  freelancerId: widget.id,
-                                  freelancerNom: nom,
-                                ),
-                              ),
-                            ).then((_) => _load());
-                          },
-                          isOutlined: false,
-                          fullWidth: true,
-                          color: _primaryBlue,
-                        ),
-                      ],
-                      
-                      const SizedBox(height: 30),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatItem({
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color color,
-  }) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withAlpha(26),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, color: color, size: 22),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildContactCard(String email, Color primaryBlue, Color softBlue) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [softBlue, Colors.white],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: softBlue),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: primaryBlue.withAlpha(26),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(Icons.email_outlined, color: primaryBlue, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Email',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
-                ),
-                Text(
-                  email,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey.shade800,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: primaryBlue,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.send_outlined, color: Colors.white, size: 20),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('Fonctionnalité à venir'),
-                    backgroundColor: primaryBlue,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                );
-              },
             ),
           ),
         ],
@@ -786,7 +710,6 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   Widget _buildSection({
     required String title,
     required IconData icon,
-    required Color color,
     required Widget child,
     String? badge,
   }) {
@@ -794,24 +717,24 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color.withAlpha(26),
-                  borderRadius: BorderRadius.circular(10),
+                  color: _navy.withOpacity(0.07),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, color: color, size: 20),
+                child: Icon(icon, color: _navy, size: 15),
               ),
               const SizedBox(width: 10),
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade800,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: _ink,
                 ),
               ),
               if (badge != null) ...[
@@ -819,14 +742,14 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: color,
+                    color: _navy.withOpacity(0.07),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     badge,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: _navy,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -843,107 +766,114 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   Widget _buildActionButton({
     required String label,
     required IconData icon,
-    required VoidCallback onPressed,
     required bool isOutlined,
-    required Color color,
+    required VoidCallback onPressed,
     bool fullWidth = false,
   }) {
     if (isOutlined) {
-      return Container(
-        width: fullWidth ? double.infinity : null,
-        height: 50,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color, width: 1.5),
-        ),
-        child: TextButton.icon(
-          onPressed: onPressed,
-          icon: Icon(icon, color: color),
-          label: Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
+      return GestureDetector(
+        onTap: onPressed,
+        child: Container(
+          width: fullWidth ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            border: Border.all(color: _border),
+            borderRadius: BorderRadius.circular(12),
           ),
-          style: TextButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: _muted, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  color: _muted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
 
-    return Container(
-      width: fullWidth ? double.infinity : null,
-      height: 50,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          colors: [color, color.withAlpha(179)],
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        width: fullWidth ? double.infinity : null,
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        decoration: BoxDecoration(
+          color: _navy,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withOpacity(0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withAlpha(77),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ElevatedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, color: Colors.white),
-        label: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: _white, size: 16),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                color: _white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildEmptyEvaluations(Color softBlue) {
+  Widget _buildEmptyEvaluations() {
     return Container(
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: softBlue.withAlpha(51),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: softBlue),
+        color: const Color(0xFFF8FAFF),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _border, width: 1.5),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.rate_review_outlined,
-            size: 64,
-            color: Colors.grey.shade400,
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: _navy.withOpacity(0.07),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.rate_review_outlined,
+              size: 30,
+              color: _navy.withOpacity(0.4),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Text(
-            'Aucun avis pour le moment',
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 16,
+            'Aucun avis',
+            style: GoogleFonts.cormorantGaramond(
+              fontSize: 24,
               fontWeight: FontWeight.w600,
+              color: _ink,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'Soyez le premier à donner votre avis !',
-            style: TextStyle(
-              color: Colors.grey.shade500,
+            style: GoogleFonts.inter(
               fontSize: 14,
+              color: _muted,
             ),
           ),
         ],
@@ -952,16 +882,51 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   }
 }
 
+// ── Stat Item Widget ────────────────────────────────────────────────────────
+
+class _StatItem extends StatelessWidget {
+  final String value, label;
+  final IconData icon;
+
+  const _StatItem({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, color: _FreelancerProfileScreenState._navy, size: 17),
+        const SizedBox(height: 7),
+        Text(
+          value,
+          style: GoogleFonts.cormorantGaramond(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: _FreelancerProfileScreenState._ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            color: _FreelancerProfileScreenState._muted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Evaluation Card ────────────────────────────────────────────────────────
+
 class _EvalCard extends StatelessWidget {
   final Map<String, dynamic> e;
-  final Color primaryBlue;
-  final Color softBlue;
 
-  const _EvalCard({
-    required this.e,
-    required this.primaryBlue,
-    required this.softBlue,
-  });
+  const _EvalCard({required this.e});
 
   String _formatDate(String? dateStr) {
     if (dateStr == null) return '';
@@ -970,18 +935,11 @@ class _EvalCard extends StatelessWidget {
       final now = DateTime.now();
       final difference = now.difference(date);
 
-      if (difference.inDays == 0) {
-        return "Aujourd'hui";
-      } else if (difference.inDays == 1) {
-        return 'Hier';
-      } else if (difference.inDays < 7) {
-        return 'Il y a ${difference.inDays} jours';
-      } else if (difference.inDays < 30) {
-        return 'Il y a ${(difference.inDays / 7).floor()} semaines';
-      } else {
-        return '${date.day}/${date.month}/${date.year}';
-      }
-    } catch (e) {
+      if (difference.inDays == 0) return "Aujourd'hui";
+      if (difference.inDays == 1) return 'Hier';
+      if (difference.inDays < 7) return 'Il y a ${difference.inDays} j';
+      return '${date.day}/${date.month}/${date.year}';
+    } catch (_) {
       return dateStr;
     }
   }
@@ -997,15 +955,15 @@ class _EvalCard extends StatelessWidget {
     final date = e['created_at'] ?? e['date'];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _FreelancerProfileScreenState._white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: softBlue),
+        border: Border.all(color: _FreelancerProfileScreenState._border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withAlpha(26),
+            color: _FreelancerProfileScreenState._navy.withOpacity(0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1016,28 +974,29 @@ class _EvalCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Avatar with gradient
+              // Avatar
               Container(
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
+                  color: _FreelancerProfileScreenState._navy.withOpacity(0.07),
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [primaryBlue, primaryBlue.withAlpha(179)],
+                  border: Border.all(
+                    color: _FreelancerProfileScreenState._navy.withOpacity(0.2),
+                    width: 1.5,
                   ),
                 ),
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Colors.transparent,
-                  child: Text(
-                    '${nom[0]}${prenom.isNotEmpty ? prenom[0] : ''}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${nom[0]}${prenom.isNotEmpty ? prenom[0] : ''}',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _FreelancerProfileScreenState._navy,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               
               // Name and date
               Expanded(
@@ -1046,39 +1005,44 @@ class _EvalCard extends StatelessWidget {
                   children: [
                     Text(
                       '$nom ${prenom.isNotEmpty ? prenom : ''}'.trim(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        color: _FreelancerProfileScreenState._ink,
                       ),
                     ),
-                    if (date != null)
-                      Text(
-                        _formatDate(date.toString()),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade500,
-                        ),
+                    Text(
+                      _formatDate(date.toString()),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: _FreelancerProfileScreenState._muted,
                       ),
+                    ),
                   ],
                 ),
               ),
               
               // Rating
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: softBlue,
-                  borderRadius: BorderRadius.circular(20),
+                  color: _FreelancerProfileScreenState._navy.withOpacity(0.07),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                    Icon(
+                      Icons.star_rounded,
+                      color: _FreelancerProfileScreenState._orange,
+                      size: 14,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       note.toStringAsFixed(1),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: primaryBlue,
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                        color: _FreelancerProfileScreenState._navy,
                       ),
                     ),
                   ],
@@ -1092,14 +1056,15 @@ class _EvalCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: softBlue.withAlpha(51),
+                color: const Color(0xFFF8FAFF),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _FreelancerProfileScreenState._border),
               ),
               child: Text(
                 comment,
-                style: TextStyle(
-                  color: Colors.grey.shade700,
-                  fontSize: 14,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: _FreelancerProfileScreenState._ink,
                   height: 1.5,
                 ),
               ),
@@ -1109,4 +1074,39 @@ class _EvalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Helpers (exactly like profile screen) ─────────────────────────────────
+
+class _Orb extends StatelessWidget {
+  final Color color;
+  final double size;
+  const _Orb({required this.color, required this.size});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        colors: [color, Colors.transparent],
+      ),
+    ),
+  );
+}
+
+class _DotGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = const Color(0x121E3A8A);
+    const s = 36.0;
+    for (double x = 0; x < size.width; x += s) {
+      for (double y = 0; y < size.height; y += s) {
+        canvas.drawCircle(Offset(x, y), 1.2, p);
+      }
+    }
+  }
+  @override
+  bool shouldRepaint(_) => false;
 }

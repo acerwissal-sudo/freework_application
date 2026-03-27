@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'theme.dart';
 import 'providers/auth_provider.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/discover_page.dart'; // Add this import
 import 'screens/home/home_screen.dart';
 import 'screens/freelancers/freelancer_list_screen.dart';
 import 'screens/demandes/demande_list_screen.dart';
@@ -26,17 +26,59 @@ class FreeworkApp extends StatelessWidget {
       child: MaterialApp(
         title: 'FreeWork DZ',
         debugShowCheckedModeBanner: false,
-        theme: appTheme,
+        theme: ThemeData(
+          primaryColor: const Color(0xFF1E3A8A),
+          scaffoldBackgroundColor: const Color(0xFFF0F4FF),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            centerTitle: true,
+            iconTheme: IconThemeData(color: Color(0xFF1E3A8A)),
+            titleTextStyle: TextStyle(
+              color: Color(0xFF0F172A),
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1E3A8A),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: const Color(0xFFE2E8F0)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: const Color(0xFFE2E8F0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF1E3A8A), width: 2),
+            ),
+            labelStyle: const TextStyle(color: Color(0xFF64748B)),
+          ),
+        ),
         home: const WelcomeScreen(),
         routes: {
-          '/login': (_) => const LoginScreen(),
-          '/register': (_) => const RegisterScreen(),
-          '/home': (_) => const HomeScreen(),
-          '/freelancers': (_) => const FreelancerListScreen(),
-          '/demandes': (_) => const DemandeListScreen(),
-          '/create-demande': (_) => const CreateDemandeScreen(),
-          '/my-propositions': (_) => const MyPropositionsScreen(),
-          '/profile': (_) => const ProfileScreen(),
+          '/login': (context) => const LoginScreen(),
+          '/register': (context) => const RegisterScreen(),
+          '/discover': (context) => const DiscoverPage(), // Add discover route
+          '/home': (context) => const HomeScreen(),
+          '/freelancers': (context) => const FreelancerListScreen(),
+          '/demandes': (context) => const DemandeListScreen(),
+          '/create-demande': (context) => const CreateDemandeScreen(),
+          '/my-propositions': (context) => const MyPropositionsScreen(),
+          '/profile': (context) => const ProfileScreen(),
         },
       ),
     );

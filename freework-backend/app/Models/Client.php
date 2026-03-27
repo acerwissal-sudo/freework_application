@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 class Client extends Model
 {
     protected $table = 'clients';
-    
+
     protected $fillable = [
-        'utilisateur_id', 'prenom', 'num_tel', 'adresse',
+        'utilisateur_id',
     ];
 
     public function utilisateur()
@@ -20,11 +20,6 @@ class Client extends Model
     public function demandes()
     {
         return $this->hasMany(Demande::class, 'client_id');
-    }
-
-    public function abonnements()
-    {
-        return $this->hasMany(AbonnementClient::class, 'client_id');
     }
 
     public function evaluations()

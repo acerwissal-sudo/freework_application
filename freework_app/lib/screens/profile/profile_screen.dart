@@ -1,746 +1,562 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../theme.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> 
+class _ProfileScreenState extends State<ProfileScreen>
     with TickerProviderStateMixin {
-  
+
+  static const Color _bg      = Color(0xFFF0F4FF);
+  static const Color _navy    = Color(0xFF1E3A8A);
+  static const Color _orange  = Color(0xFFFF6B35);
+  static const Color _white   = Color(0xFFFFFFFF);
+  static const Color _ink     = Color(0xFF0F172A);
+  static const Color _muted   = Color(0xFF64748B);
+  static const Color _border  = Color(0xFFE2E8F0);
+  static const Color _error   = Color(0xFFDC2626);
+  static const Color _success = Color(0xFF16A34A);
+
   late TextEditingController _nom;
   late TextEditingController _bio;
   late TextEditingController _portfolio;
   late TextEditingController _email;
-  
-  bool _loading = false;
-  bool _isEditing = false;
-  
-  // For animations
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  
-  // Color scheme
-  final Color _primaryBlue = const Color(0xFF1E88E5);
-  final Color _secondaryBlue = const Color(0xFF0D47A1);
-  final Color _softBlue = const Color(0xFFE3F2FD);
-  final Color _lightBlue = const Color(0xFFBBDEFB);
-  final Color _successGreen = const Color(0xFF43A047);
-  final Color _errorRed = const Color(0xFFE53935);
+  bool _loading = false, _isEditing = false;
+
+  late final AnimationController _ctrl;
+  late final Animation<double> _fade, _slide;
 
   @override
   void initState() {
     super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
-    );
-    
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeOut));
-    
-    _initializeControllers();
-    _animationController.forward();
+    _ctrl = AnimationController(vsync: this,
+        duration: const Duration(milliseconds: 800));
+    _fade  = Tween<double>(begin: 0, end: 1).animate(
+        CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _slide = Tween<double>(begin: 18, end: 0).animate(
+        CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _initControllers();
+    _ctrl.forward();
   }
 
-  void _initializeControllers() {
+  void _initControllers() {
     final user = context.read<AuthProvider>().user;
-    _nom = TextEditingController(text: user?.nom ?? '');
-    _email = TextEditingController(text: user?.email ?? '');
-    _bio = TextEditingController(text: user?.freelancer?['bio'] ?? '');
+    _nom       = TextEditingController(text: user?.nom ?? '');
+    _email     = TextEditingController(text: user?.email ?? '');
+    _bio       = TextEditingController(text: user?.freelancer?['bio'] ?? '');
     _portfolio = TextEditingController(text: user?.freelancer?['portfolio'] ?? '');
   }
 
   @override
   void dispose() {
-    _animationController.dispose();
-    _nom.dispose();
-    _bio.dispose();
-    _portfolio.dispose();
-    _email.dispose();
+    _ctrl.dispose();
+    _nom.dispose(); _bio.dispose();
+    _portfolio.dispose(); _email.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     setState(() => _loading = true);
-
     try {
       await ApiService.updateFreelancerProfile(
         nom: _nom.text.trim(),
         bio: _bio.text.trim(),
         portfolio: _portfolio.text.trim(),
       );
-
       if (!mounted) return;
-
       setState(() => _isEditing = false);
-      
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.check_circle, color: Colors.white, size: 20),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Profil mis à jour avec succès ✓',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: _successGreen,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Profil mis à jour',
+            style: GoogleFonts.inter(color: _white)),
+        backgroundColor: _success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ));
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.error_outline, color: Colors.white, size: 20),
-              const SizedBox(width: 12),
-              Expanded(child: Text(e.toString())),
-            ],
-          ),
-          backgroundColor: _errorRed,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.toString(),
+            style: GoogleFonts.inter(color: _white)),
+        backgroundColor: _error,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ));
     }
-
     setState(() => _loading = false);
   }
 
   Future<void> _logout() async {
-    final auth = context.read<AuthProvider>();
-    await auth.logout();
-    if (mounted) {
-      Navigator.pushReplacementNamed(context, '/login');
-    }
+    await context.read<AuthProvider>().logout();
+    if (mounted) Navigator.pushReplacementNamed(context, '/login');
   }
 
   void _showLogoutDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      barrierColor: _navy.withOpacity(0.25),
+      builder: (_) => Dialog(
+        backgroundColor: _white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: _border)),
+        elevation: 0,
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _error.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(10)),
+              child: Icon(Icons.logout_outlined, color: _error, size: 22)),
+            const SizedBox(height: 18),
+            Text('Déconnexion',
+              style: GoogleFonts.cormorantGaramond(
+                fontSize: 26, fontWeight: FontWeight.w600, color: _ink)),
+            const SizedBox(height: 8),
+            Text('Êtes-vous sûr de vouloir vous déconnecter ?',
+              style: GoogleFonts.inter(fontSize: 14, color: _muted, height: 1.6)),
+            const SizedBox(height: 28),
+            Row(children: [
+              Expanded(child: GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                  alignment: Alignment.center,
+                  child: Text('Annuler',
+                    style: GoogleFonts.inter(color: _muted, fontSize: 14))))),
+              const SizedBox(width: 12),
+              Expanded(child: GestureDetector(
+                onTap: () { Navigator.pop(context); _logout(); },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: _error, borderRadius: BorderRadius.circular(12)),
+                  alignment: Alignment.center,
+                  child: Text('Quitter',
+                    style: GoogleFonts.inter(
+                      color: _white, fontSize: 14,
+                      fontWeight: FontWeight.w600))))),
+            ]),
+          ]),
         ),
-        title: const Text(
-          'Déconnexion',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: const Text(
-          'Êtes-vous sûr de vouloir vous déconnecter ?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Annuler',
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _logout();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _errorRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text('Déconnexion'),
-          ),
-        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
+    final auth         = context.watch<AuthProvider>();
+    final user         = auth.user;
     final isFreelancer = auth.isFreelancer;
+    final initials     = user?.nom.isNotEmpty == true
+        ? user!.nom[0].toUpperCase() : '?';
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: _bg,
       appBar: AppBar(
-        title: const Text(
-          'Mon Profil',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        backgroundColor: Colors.white,
+        backgroundColor: _bg,
         elevation: 0,
-        centerTitle: true,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios, color: _primaryBlue),
-          onPressed: () => Navigator.pop(context),
-        ),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              size: 17, color: _ink),
+          onPressed: () => Navigator.pop(context)),
+        title: Text('Profil',
+          style: GoogleFonts.cormorantGaramond(
+            fontSize: 22, fontWeight: FontWeight.w700, color: _ink)),
+        centerTitle: false,
         actions: [
           if (!_isEditing)
-            IconButton(
-              icon: Icon(Icons.edit_outlined, color: _primaryBlue),
-              onPressed: () {
-                setState(() => _isEditing = true);
-              },
-            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: GestureDetector(
+                onTap: () => setState(() => _isEditing = true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _navy.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _navy.withOpacity(0.2))),
+                  child: Text('Modifier',
+                    style: GoogleFonts.inter(
+                      fontSize: 12, color: _navy,
+                      fontWeight: FontWeight.w600))))),
         ],
       ),
-      body: FadeTransition(
-        opacity: _fadeAnimation,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              // Profile Header Card
-              SlideTransition(
-                position: _slideAnimation,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [_primaryBlue, _secondaryBlue],
-                    ),
-                    borderRadius: BorderRadius.circular(30),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _primaryBlue.withAlpha(77),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Profile Avatar with glow
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.white.withAlpha(77),
-                              blurRadius: 20,
-                              spreadRadius: 5,
-                            ),
-                          ],
-                        ),
-                        child: CircleAvatar(
-                          radius: 50,
-                          backgroundColor: Colors.white,
-                          child: Text(
-                            user?.nom.isNotEmpty == true 
-                                ? user!.nom[0].toUpperCase() 
-                                : '?',
-                            style: TextStyle(
-                              fontSize: 40,
-                              fontWeight: FontWeight.w700,
-                              color: _primaryBlue,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        user?.nom ?? '',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        user?.email ?? '',
-                        style: TextStyle(
-                          color: Colors.white.withAlpha(204),
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+      body: Stack(children: [
+        Positioned(top: -60, right: -60,
+            child: _Orb(color: _navy.withOpacity(0.05), size: 280)),
+        Positioned.fill(child: CustomPaint(painter: _DotGridPainter())),
+
+        AnimatedBuilder(animation: _ctrl, builder: (_, __) =>
+          Opacity(opacity: _fade.value,
+            child: Transform.translate(
+              offset: Offset(0, _slide.value),
+              child: SingleChildScrollView(
+                // Extra bottom padding for floating nav
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+
+                    // ── Avatar card ──────────────────────────────────
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: _white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _border, width: 1.5),
+                        boxShadow: [BoxShadow(color: _navy.withOpacity(0.07),
+                            blurRadius: 16, offset: const Offset(0, 6))]),
+                      child: Row(children: [
+                        Container(
+                          width: 66, height: 66,
+                          decoration: BoxDecoration(
+                            color: _navy.withOpacity(0.07),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: _navy.withOpacity(0.2), width: 2)),
+                          alignment: Alignment.center,
+                          child: Text(initials,
+                            style: GoogleFonts.cormorantGaramond(
+                              fontSize: 28, fontWeight: FontWeight.w700,
+                              color: _navy))),
+                        const SizedBox(width: 18),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(user?.nom ?? '',
+                              style: GoogleFonts.inter(
+                                fontSize: 17, fontWeight: FontWeight.w600,
+                                color: _ink)),
+                            const SizedBox(height: 3),
+                            Text(user?.email ?? '',
+                              style: GoogleFonts.inter(
+                                  fontSize: 13, color: _muted)),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: _navy.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                    color: _navy.withOpacity(0.18))),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(
+                                  isFreelancer
+                                      ? Icons.laptop_mac_outlined
+                                      : Icons.business_outlined,
+                                  color: _navy, size: 11),
+                                const SizedBox(width: 5),
+                                Text(isFreelancer ? 'Freelancer' : 'Client',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11, color: _navy,
+                                    fontWeight: FontWeight.w600)),
+                              ])),
+                          ])),
+                      ])),
+
+                    const SizedBox(height: 14),
+
+                    // ── Stats (freelancer only) ───────────────────────
+                    if (isFreelancer && !_isEditing) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
+                            vertical: 18, horizontal: 24),
                         decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(26),
-                          borderRadius: BorderRadius.circular(25),
-                          border: Border.all(
-                            color: Colors.white.withAlpha(51),
-                          ),
-                        ),
+                          color: _white,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: _border, width: 1.5),
+                          boxShadow: [BoxShadow(color: _navy.withOpacity(0.05),
+                              blurRadius: 12, offset: const Offset(0, 4))]),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            Icon(
-                              isFreelancer 
-                                  ? Icons.laptop_mac_outlined 
-                                  : Icons.business_outlined,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isFreelancer ? 'Freelancer' : 'Client',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                            _StatItem(value: '4.8', label: 'Note',
+                                icon: Icons.star_rounded,
+                                navy: _navy, muted: _muted, ink: _ink,
+                                border: _border),
+                            Container(width: 1, height: 36, color: _border),
+                            _StatItem(value: '12', label: 'Projets',
+                                icon: Icons.work_outline_rounded,
+                                navy: _navy, muted: _muted, ink: _ink,
+                                border: _border),
+                            Container(width: 1, height: 36, color: _border),
+                            _StatItem(value: '24', label: 'Avis',
+                                icon: Icons.chat_bubble_outline_rounded,
+                                navy: _navy, muted: _muted, ink: _ink,
+                                border: _border),
+                          ])),
+                      const SizedBox(height: 14),
                     ],
-                  ),
-                ),
-              ),
 
-              const SizedBox(height: 24),
-
-              // Stats Card for Freelancers (mock data - replace with real data)
-              if (isFreelancer && !_isEditing) ...[
-                SlideTransition(
-                  position: _slideAnimation,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.withAlpha(26),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatItem(
-                          icon: Icons.star_rounded,
-                          value: '4.8',
-                          label: 'Note',
-                          color: Colors.amber,
-                        ),
-                        _buildStatItem(
-                          icon: Icons.work_outline,
-                          value: '12',
-                          label: 'Projets',
-                          color: _primaryBlue,
-                        ),
-                        _buildStatItem(
-                          icon: Icons.chat_outlined,
-                          value: '24',
-                          label: 'Avis',
-                          color: _successGreen,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
-
-              // Edit/View Mode
-              SlideTransition(
-                position: _slideAnimation,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.grey.withAlpha(26),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Section Title
-                      Row(
+                    // ── Info / Edit ───────────────────────────────────
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: _white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: _border, width: 1.5),
+                        boxShadow: [BoxShadow(color: _navy.withOpacity(0.05),
+                            blurRadius: 12, offset: const Offset(0, 4))]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: _primaryBlue.withAlpha(26),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              _isEditing ? Icons.edit : Icons.info_outline,
-                              color: _primaryBlue,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            _isEditing ? 'Modifier le profil' : 'Informations',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: _secondaryBlue,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
+                          Row(children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: _navy.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(8)),
+                              child: Icon(
+                                _isEditing
+                                    ? Icons.edit_outlined
+                                    : Icons.info_outline,
+                                color: _navy, size: 15)),
+                            const SizedBox(width: 10),
+                            Text(
+                              _isEditing ? 'Modifier le profil' : 'Informations',
+                              style: GoogleFonts.inter(
+                                fontSize: 15, fontWeight: FontWeight.w600,
+                                color: _ink)),
+                          ]),
 
-                      // Nom field
-                      _buildField(
-                        label: 'Nom complet',
-                        value: _nom.text,
-                        icon: Icons.person_outline,
-                        isEditing: _isEditing,
-                        controller: _nom,
-                      ),
+                          const SizedBox(height: 20),
 
-                      // Email field (read-only)
-                      if (!_isEditing) ...[
-                        const SizedBox(height: 16),
-                        _buildField(
-                          label: 'Email',
-                          value: user?.email ?? '',
-                          icon: Icons.email_outlined,
-                          isEditing: false,
-                        ),
-                      ],
+                          _ProfileField(
+                            label: 'Nom complet', controller: _nom,
+                            icon: Icons.person_outline, isEditing: _isEditing,
+                            navy: _navy, border: _border, ink: _ink, muted: _muted),
 
-                      // Freelancer specific fields
-                      if (isFreelancer) ...[
-                        const SizedBox(height: 16),
-                        _buildField(
-                          label: 'Bio',
-                          value: _bio.text,
-                          icon: Icons.info_outline,
-                          isEditing: _isEditing,
-                          controller: _bio,
-                          maxLines: 3,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildField(
-                          label: 'Portfolio URL',
-                          value: _portfolio.text,
-                          icon: Icons.link_outlined,
-                          isEditing: _isEditing,
-                          controller: _portfolio,
-                        ),
-                      ],
+                          if (!_isEditing) ...[
+                            const SizedBox(height: 14),
+                            _ProfileField(
+                              label: 'Email', controller: _email,
+                              icon: Icons.email_outlined, isEditing: false,
+                              navy: _navy, border: _border, ink: _ink, muted: _muted),
+                          ],
 
-                      // Client specific fields (if needed in the future)
-                      if (!isFreelancer && _isEditing) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: _softBlue.withAlpha(51),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.info_outline, color: Color(0xFF1E88E5), size: 20),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Les informations supplémentaires seront bientôt disponibles',
-                                  style: TextStyle(fontSize: 13),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                          if (isFreelancer) ...[
+                            const SizedBox(height: 14),
+                            _ProfileField(
+                              label: 'Bio', controller: _bio,
+                              icon: Icons.notes_outlined, isEditing: _isEditing,
+                              maxLines: 3,
+                              navy: _navy, border: _border, ink: _ink, muted: _muted),
+                            const SizedBox(height: 14),
+                            _ProfileField(
+                              label: 'Portfolio URL', controller: _portfolio,
+                              icon: Icons.link_outlined, isEditing: _isEditing,
+                              navy: _navy, border: _border, ink: _ink, muted: _muted),
+                          ],
 
-                      // Edit/Save buttons
-                      if (_isEditing) ...[
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
+                          if (_isEditing) ...[
+                            const SizedBox(height: 24),
+                            Row(children: [
+                              Expanded(child: GestureDetector(
+                                onTap: () {
                                   setState(() {
                                     _isEditing = false;
-                                    _initializeControllers(); // Reset changes
+                                    _initControllers();
                                   });
                                 },
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.grey.shade700,
-                                  side: BorderSide(color: Colors.grey.shade300),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                ),
-                                child: const Text('Annuler'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  gradient: LinearGradient(
-                                    colors: [_primaryBlue, _secondaryBlue],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: _primaryBlue.withAlpha(77),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: _loading ? null : _save,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                  ),
-                                  child: _loading
-                                      ? const SizedBox(
-                                          height: 20,
-                                          width: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation<Color>(
-                                              Colors.white,
-                                            ),
-                                          ),
-                                        )
-                                      : const Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.save_outlined, color: Colors.white),
-                                            SizedBox(width: 8),
-                                            Text(
-                                              'Enregistrer',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ),
-                            ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: _border),
+                                    borderRadius: BorderRadius.circular(12)),
+                                  alignment: Alignment.center,
+                                  child: Text('Annuler',
+                                    style: GoogleFonts.inter(
+                                        color: _muted, fontSize: 14))))),
+                              const SizedBox(width: 12),
+                              Expanded(child: _SaveButton(
+                                isLoading: _loading,
+                                onPressed: _save,
+                                navy: _navy, white: _white)),
+                            ]),
                           ],
-                        ),
-                      ],
-                    ],
-                  ),
+                        ])),
+
+                    const SizedBox(height: 14),
+
+                    // ── Logout ────────────────────────────────────────
+                    GestureDetector(
+                      onTap: _showLogoutDialog,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        decoration: BoxDecoration(
+                          color: _white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: _error.withOpacity(0.22)),
+                          boxShadow: [BoxShadow(color: _error.withOpacity(0.05),
+                              blurRadius: 8, offset: const Offset(0, 3))]),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.logout_outlined, color: _error, size: 17),
+                            const SizedBox(width: 10),
+                            Text('Se déconnecter',
+                              style: GoogleFonts.inter(
+                                color: _error, fontSize: 14,
+                                fontWeight: FontWeight.w600)),
+                          ]))),
+
+                    const SizedBox(height: 20),
+
+                    Center(child: Text('FreeworkDZ v1.0.0',
+                      style: GoogleFonts.inter(fontSize: 11, color: _border))),
+                  ],
                 ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Logout Button
-              SlideTransition(
-                position: _slideAnimation,
-                child: Container(
-                  width: double.infinity,
-                  height: 55,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _errorRed.withAlpha(77)),
-                  ),
-                  child: TextButton.icon(
-                    onPressed: _showLogoutDialog,
-                    icon: Icon(Icons.logout_outlined, color: _errorRed),
-                    label: Text(
-                      'Se déconnecter',
-                      style: TextStyle(
-                        color: _errorRed,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
-                    ),
-                    style: TextButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              // App Version
-              SlideTransition(
-                position: _slideAnimation,
-                child: Center(
-                  child: Text(
-                    'FreeWork DZ v1.0.0',
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+              )))),
+      ]),
     );
   }
+}
 
-  Widget _buildStatItem({
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color color,
-  }) {
-    return Column(
-      children: [
+// ── Widgets ────────────────────────────────────────────────────────────────────
+
+class _StatItem extends StatelessWidget {
+  final String value, label;
+  final IconData icon;
+  final Color navy, muted, ink, border;
+  const _StatItem({required this.value, required this.label,
+      required this.icon, required this.navy, required this.muted,
+      required this.ink, required this.border});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Icon(icon, color: navy, size: 17),
+    const SizedBox(height: 7),
+    Text(value, style: GoogleFonts.cormorantGaramond(
+      fontSize: 20, fontWeight: FontWeight.w700, color: ink)),
+    const SizedBox(height: 2),
+    Text(label, style: GoogleFonts.inter(fontSize: 11, color: muted)),
+  ]);
+}
+
+class _ProfileField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final IconData icon;
+  final bool isEditing;
+  final int maxLines;
+  final Color navy, border, ink, muted;
+  const _ProfileField({required this.label, required this.controller,
+      required this.icon, required this.isEditing,
+      required this.navy, required this.border,
+      required this.ink, required this.muted, this.maxLines = 1});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: GoogleFonts.inter(
+        fontSize: 11, color: muted,
+        fontWeight: FontWeight.w500, letterSpacing: 0.2)),
+      const SizedBox(height: 6),
+      if (isEditing)
         Container(
-          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withAlpha(26),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildField({
-    required String label,
-    required String value,
-    required IconData icon,
-    required bool isEditing,
-    TextEditingController? controller,
-    int maxLines = 1,
-  }) {
-    if (isEditing && controller != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Container(
-            decoration: BoxDecoration(
-              color: _softBlue.withAlpha(51),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _softBlue),
-            ),
-            child: TextFormField(
-              controller: controller,
-              maxLines: maxLines,
-              style: const TextStyle(fontSize: 15),
-              decoration: InputDecoration(
-                prefixIcon: Icon(icon, color: _primaryBlue, size: 20),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: maxLines > 1 ? 12 : 8, // Fixed: removed const
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade50,
+            color: const Color(0xFFF8FAFF),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: Colors.grey.shade500, size: 20),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  value.isNotEmpty ? value : 'Non renseigné',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: value.isNotEmpty ? Colors.grey.shade800 : Colors.grey.shade400,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+            border: Border.all(color: navy.withOpacity(0.3), width: 1.5)),
+          child: TextFormField(
+            controller: controller,
+            maxLines: maxLines,
+            style: GoogleFonts.inter(fontSize: 14, color: ink),
+            decoration: InputDecoration(
+              prefixIcon: Icon(icon, color: navy, size: 15),
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 14, vertical: maxLines > 1 ? 12 : 10))))
+      else
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFF),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: border, width: 1.5)),
+          child: Row(children: [
+            Icon(icon, color: muted, size: 15),
+            const SizedBox(width: 10),
+            Expanded(child: Text(
+              controller.text.isNotEmpty ? controller.text : 'Non renseigné',
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: controller.text.isNotEmpty ? ink : muted))),
+          ])),
+    ]);
+}
+
+class _SaveButton extends StatefulWidget {
+  final bool isLoading;
+  final VoidCallback onPressed;
+  final Color navy, white;
+  const _SaveButton({required this.isLoading, required this.onPressed,
+      required this.navy, required this.white});
+  @override
+  State<_SaveButton> createState() => _SaveButtonState();
+}
+
+class _SaveButtonState extends State<_SaveButton> {
+  bool _p = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTapDown: (_) => setState(() => _p = true),
+    onTapUp: (_) { setState(() => _p = false); widget.onPressed(); },
+    onTapCancel: () => setState(() => _p = false),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      decoration: BoxDecoration(
+        color: _p ? widget.navy.withOpacity(0.85) : widget.navy,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(
+          color: widget.navy.withOpacity(_p ? 0.4 : 0.2),
+          blurRadius: _p ? 16 : 10, offset: const Offset(0, 4))]),
+      alignment: Alignment.center,
+      child: widget.isLoading
+          ? SizedBox(width: 18, height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(widget.white)))
+          : Text('Enregistrer', style: GoogleFonts.inter(
+              fontSize: 14, fontWeight: FontWeight.w600,
+              color: widget.white)),
+    ));
+}
+
+class _Orb extends StatelessWidget {
+  final Color color; final double size;
+  const _Orb({required this.color, required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size, height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle,
+      gradient: RadialGradient(colors: [color, Colors.transparent])));
+}
+
+class _DotGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = const Color(0x121E3A8A);
+    const s = 36.0;
+    for (double x = 0; x < size.width; x += s)
+      for (double y = 0; y < size.height; y += s)
+        canvas.drawCircle(Offset(x, y), 1.2, p);
   }
+  @override
+  bool shouldRepaint(_) => false;
 }

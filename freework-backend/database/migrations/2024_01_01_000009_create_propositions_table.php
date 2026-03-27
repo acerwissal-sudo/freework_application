@@ -18,8 +18,6 @@ return new class extends Migration
                   ->onDelete('cascade');
             $table->date('date_proposition');
             $table->boolean('accepted')->default(false);
-            $table->text('message')->nullable();
-            $table->decimal('prix_propose', 10, 2)->nullable();
             $table->timestamps();
         });
     }

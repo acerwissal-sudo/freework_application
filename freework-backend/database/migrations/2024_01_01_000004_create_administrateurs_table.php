@@ -8,16 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('specialites', function (Blueprint $table) {
+        Schema::create('administrateurs', function (Blueprint $table) {
             $table->id();
-            $table->string('nom_specialite');
-            $table->string('description')->nullable();
+            $table->foreignId('utilisateur_id')
+                  ->constrained('utilisateurs')
+                  ->onDelete('cascade');
             $table->timestamps();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('specialites');
+        Schema::dropIfExists('administrateurs');
     }
 };

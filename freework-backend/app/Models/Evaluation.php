@@ -7,9 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 class Evaluation extends Model
 {
     protected $table = 'evaluations';
-    
+
     protected $fillable = [
-        'client_id', 'freelancer_id', 'note', 'commentaire', 'date_evaluation',
+        'client_id',
+        'freelancer_id',
+        'note',
+        'commentaire',
+        'date_evaluation',
     ];
 
     protected $casts = [

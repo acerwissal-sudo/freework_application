@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../theme.dart';
 import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import 'demande_detail_screen.dart';
@@ -20,10 +19,10 @@ class _DemandeListScreenState extends State<DemandeListScreen> {
   final ScrollController _scrollController = ScrollController();
   
   // Filter state
-  String _selectedFilter = 'toutes'; // toutes, ouvertes, en_cours, termine
+  String _selectedFilter = 'toutes';
   final List<String> _filterOptions = ['toutes', 'ouvertes', 'en_cours', 'termine'];
   
-  // Color scheme matching the app
+  // Colors
   final Color _primaryBlue = const Color(0xFF1E88E5);
   final Color _secondaryBlue = const Color(0xFF0D47A1);
   final Color _softBlue = const Color(0xFFE3F2FD);
@@ -134,7 +133,6 @@ class _DemandeListScreenState extends State<DemandeListScreen> {
         elevation: 0,
         centerTitle: true,
         actions: [
-          // Create demande button (for clients only)
           if (auth.isClient)
             IconButton(
               icon: Icon(Icons.add_circle_outline, color: _primaryBlue),
@@ -142,7 +140,6 @@ class _DemandeListScreenState extends State<DemandeListScreen> {
                 Navigator.pushNamed(context, '/create-demande');
               },
             ),
-          // Filter button
           IconButton(
             icon: Icon(Icons.filter_list, color: _primaryBlue),
             onPressed: _showFilterDialog,
@@ -151,7 +148,6 @@ class _DemandeListScreenState extends State<DemandeListScreen> {
       ),
       body: Column(
         children: [
-          // Filter chips
           if (_selectedFilter != 'toutes')
             Container(
               color: Colors.white,
@@ -173,7 +169,6 @@ class _DemandeListScreenState extends State<DemandeListScreen> {
               ),
             ),
           
-          // Main content
           Expanded(
             child: _loading && _items.isEmpty
                 ? Center(
@@ -502,7 +497,6 @@ class _DemandeCard extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  // Budget chip
                   if (budget != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -534,7 +528,6 @@ class _DemandeCard extends StatelessWidget {
                       ),
                     ),
                   
-                  // Deadline chip
                   if (deadline != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -566,7 +559,6 @@ class _DemandeCard extends StatelessWidget {
                       ),
                     ),
                   
-                  // Propositions count chip
                   if (propositionsCount > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(

@@ -7,9 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 class Freelancer extends Model
 {
     protected $table = 'freelancers';
-    
+
     protected $fillable = [
-        'utilisateur_id', 'portfolio', 'note_moyenne', 'photo_profil', 'bio',
+        'utilisateur_id',
+        'portfolio',
+        'note_moyenne',
+        'photo_profil',
+        'bio',
     ];
 
     public function utilisateur()
@@ -30,11 +34,6 @@ class Freelancer extends Model
     public function propositions()
     {
         return $this->hasMany(Proposition::class, 'freelancer_id');
-    }
-
-    public function abonnements()
-    {
-        return $this->hasMany(AbonnementFreelancer::class, 'freelancer_id');
     }
 
     public function evaluations()
