@@ -1,9 +1,8 @@
-// lib/models/proposition.dart
+import 'package:flutter/material.dart';
+
 class Proposition {
   final int id;
   final bool accepted;
-  final String? message;
-  final double? prixPropose;
   final String dateProposition;
   final Map<String, dynamic>? freelancer;
   final Map<String, dynamic>? demande;
@@ -12,8 +11,6 @@ class Proposition {
     required this.id,
     required this.accepted,
     required this.dateProposition,
-    this.message,
-    this.prixPropose,
     this.freelancer,
     this.demande,
   });
@@ -22,11 +19,36 @@ class Proposition {
     return Proposition(
       id: json['id'],
       accepted: json['accepted'] == true || json['accepted'] == 1,
-      message: json['message'],
-      prixPropose: json['prix_propose']?.toDouble(),
-      dateProposition: json['date_proposition'],
+      dateProposition: json['date_proposition'] ?? DateTime.now().toIso8601String(),
       freelancer: json['freelancer'],
       demande: json['demande'],
     );
+  }
+
+  String get freelancerNom {
+    if (freelancer != null) {
+      final utilisateur = freelancer!['utilisateur'];
+      if (utilisateur != null) {
+        return utilisateur['nom'] ?? 'Freelancer';
+      }
+    }
+    return 'Freelancer';
+  }
+
+  String get demandeDescription {
+    if (demande != null) {
+      return demande!['description'] ?? 'Demande';
+    }
+    return 'Demande';
+  }
+
+  String get statusText {
+    if (accepted) return 'Acceptée';
+    return 'En attente';
+  }
+
+  Color get statusColor {
+    if (accepted) return const Color(0xFF10B981);
+    return const Color(0xFFF59E0B);
   }
 }

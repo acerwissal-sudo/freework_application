@@ -26,8 +26,6 @@ class DemandeDetailScreen extends StatefulWidget {
 class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
   Map<String, dynamic>? _data;
   bool _loading = true;
-  final _messageCtrl = TextEditingController();
-  final _prixCtrl = TextEditingController();
   bool _applying = false;
 
   @override
@@ -38,11 +36,15 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
 
   Future<void> _load() async {
     try {
-      final d = await ApiService.getDemande(widget.id);
-      setState(() {
-        _data = d;
-        _loading = false;
-      });
+      final result = await ApiService.getDemande(widget.id);
+      if (result['success']) {
+        setState(() {
+          _data = result['demande'];
+          _loading = false;
+        });
+      } else {
+        setState(() => _loading = false);
+      }
     } catch (e) {
       setState(() => _loading = false);
     }
@@ -52,104 +54,131 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
     setState(() => _applying = true);
 
     try {
-      await ApiService.createProposition(
-        demandeId: widget.id,
-        message: _messageCtrl.text.trim(),
-        prixPropose: _prixCtrl.text.isEmpty ? null : double.parse(_prixCtrl.text),
-      );
+      final result = await ApiService.createProposition(widget.id);
 
       if (!mounted) return;
 
-      Navigator.pop(context);
+      if (result['success']) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Candidature envoyée ✓'),
+            backgroundColor: _success,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Erreur lors de la candidature'),
+            backgroundColor: _error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Candidature envoyée ✓'),
-          backgroundColor: _success,
+          content: Text(e.toString()),
+          backgroundColor: _error,
+          behavior: SnackBarBehavior.floating,
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _applying = false);
+      }
+    }
+  }
+
+  Future<void> _acceptProposition(int propositionId) async {
+    try {
+      final result = await ApiService.acceptProposition(propositionId);
+      
+      if (result['success']) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Proposition acceptée !'),
+            backgroundColor: _success,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        _load(); // Reload to update status
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['message'] ?? 'Erreur lors de l\'acceptation'),
+            backgroundColor: _error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (e) {
-      setState(() => _applying = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: _error),
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: _error,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
 
-  void _showApplySheet() {
-    showModalBottomSheet(
+  void _showApplyDialog() {
+    showDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-          left: 24,
-          right: 24,
-          top: 24,
-        ),
-        child: Column(
+      builder: (_) => AlertDialog(
+        title: const Text('Postuler à cette offre'),
+        content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Postuler',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: _navy,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _prixCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Votre prix (DZD)',
-                prefixIcon: Icon(Icons.attach_money_outlined),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _messageCtrl,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Message de motivation',
-                prefixIcon: Icon(Icons.message_outlined),
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _applying ? null : _apply,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _navy,
-                  foregroundColor: _white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _applying
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          color: _white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Text('Envoyer la candidature'),
-              ),
+            const Icon(
+              Icons.info_outline,
+              size: 48,
+              color: _navy,
             ),
             const SizedBox(height: 16),
+            const Text(
+              'Vous êtes sur le point de postuler à cette offre.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Votre candidature sera envoyée au client.',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 12,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _apply();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _navy,
+              foregroundColor: _white,
+            ),
+            child: _applying
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Confirmer'),
+          ),
+        ],
       ),
     );
   }
@@ -170,10 +199,10 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
         bgColor = const Color(0xFFFFEDD5);
         label = 'En cours';
         break;
-      case 'termine':
+      case 'fermee':
         color = _muted;
         bgColor = const Color(0xFFF1F5F9);
-        label = 'Terminée';
+        label = 'Fermée';
         break;
       default:
         color = _navy;
@@ -208,24 +237,41 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
     }
 
     if (_data == null) {
-      return const Scaffold(body: Center(child: Text('Introuvable')));
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Détail de la demande'),
+          backgroundColor: _white,
+          elevation: 0,
+        ),
+        body: const Center(
+          child: Text('Demande introuvable'),
+        ),
+      );
     }
 
     final d = _data!;
     final auth = context.read<AuthProvider>();
     final props = (d['propositions'] as List?) ?? [];
+    final isOpen = d['statut'] == 'ouverte';
+    final isClient = auth.isClient;
+    final isFreelancer = auth.isFreelancer;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Détail de la demande'),
         backgroundColor: _white,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: _navy),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Status and Date
             Row(
               children: [
                 _buildStatusBadge(d['statut'] ?? 'ouverte'),
@@ -237,6 +283,8 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
               ],
             ),
             const SizedBox(height: 16),
+            
+            // Description
             Text(
               d['description'] ?? '',
               style: const TextStyle(fontSize: 16, color: _ink, height: 1.6),
@@ -251,8 +299,7 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
                     child: _InfoCard(
                       icon: Icons.attach_money,
                       label: 'Budget',
-                      value:
-                          '${double.parse(d['budget'].toString()).toStringAsFixed(0)} DZD',
+                      value: '${double.parse(d['budget'].toString()).toStringAsFixed(0)} DA',
                     ),
                   ),
                 if (d['deadline'] != null) ...[
@@ -277,13 +324,44 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
             ],
 
             const SizedBox(height: 20),
-            Text(
-              'Client: ${d['client']?['utilisateur']?['nom'] ?? ''}',
-              style: const TextStyle(color: _muted),
+            
+            // Client info
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _bg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.person_outline, size: 20, color: _navy),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Client',
+                          style: TextStyle(fontSize: 11, color: _muted),
+                        ),
+                        Text(
+                          d['client']?['utilisateur']?['nom'] ?? 'Client inconnu',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             // Propositions (client sees them, can accept)
-            if (auth.isClient && props.isNotEmpty) ...[
+            if (isClient && props.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text(
                 'Candidatures (${props.length})',
@@ -296,23 +374,21 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
               const SizedBox(height: 12),
               ...props.map((p) => _PropositionCard(
                     p: p,
-                    onAccept: () async {
-                      await ApiService.acceptProposition(p['id']);
-                      _load();
-                    },
+                    onAccept: () => _acceptProposition(p['id']),
+                    isAccepted: p['accepted'] == true,
                   )),
             ],
           ],
         ),
       ),
-      bottomNavigationBar: auth.isFreelancer && d['statut'] == 'ouverte'
+      bottomNavigationBar: isFreelancer && isOpen
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: _showApplySheet,
+                  onPressed: _applying ? null : _showApplyDialog,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _navy,
                     foregroundColor: _white,
@@ -320,7 +396,16 @@ class _DemandeDetailScreenState extends State<DemandeDetailScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text('Postuler à cette offre'),
+                  child: _applying
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Postuler à cette offre'),
                 ),
               ),
             )
@@ -352,15 +437,23 @@ class _InfoCard extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: _navy),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: _ink),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 11, color: _muted)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
+                    fontSize: 13,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -371,58 +464,141 @@ class _InfoCard extends StatelessWidget {
 class _PropositionCard extends StatelessWidget {
   final Map<String, dynamic> p;
   final VoidCallback onAccept;
+  final bool isAccepted;
 
-  const _PropositionCard({required this.p, required this.onAccept});
+  const _PropositionCard({
+    required this.p,
+    required this.onAccept,
+    required this.isAccepted,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final nom = p['freelancer']?['utilisateur']?['nom'] ?? '';
+    final freelancer = p['freelancer'];
+    final utilisateur = freelancer?['utilisateur'];
+    final nom = utilisateur?['nom'] ?? 'Freelancer';
+    final prenom = utilisateur?['prenom'] ?? '';
+    final fullName = prenom.isNotEmpty ? '$prenom $nom' : nom;
+    final note = freelancer?['note_moyenne'] ?? 0.0;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(nom, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const Spacer(),
-                if (p['prix_propose'] != null)
-                  Text(
-                    '${p['prix_propose']} DZD',
-                    style: const TextStyle(color: _navy, fontWeight: FontWeight.w600),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withAlpha(10),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _navy.withAlpha(18),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  fullName.isNotEmpty ? fullName[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _navy,
                   ),
-              ],
-            ),
-            if (p['message'] != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                p['message'],
-                style: const TextStyle(color: _muted, fontSize: 13),
-              ),
-            ],
-            const SizedBox(height: 10),
-            if (p['accepted'] == true)
-              const Chip(
-                label: Text('Accepté'),
-                backgroundColor: Color(0xFFDCFCE7),
-              )
-            else
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: onAccept,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _navy,
-                    foregroundColor: _white,
-                  ),
-                  child: const Text('Accepter ce freelancer'),
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      fullName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: _ink,
+                      ),
+                    ),
+                    if (note > 0) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: _orange,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            note.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          
+          if (isAccepted) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.check_circle, size: 16, color: _success),
+                  SizedBox(width: 8),
+                  Text(
+                    'Candidature acceptée',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _success,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: onAccept,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _navy,
+                  foregroundColor: _white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text('Accepter ce freelancer'),
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

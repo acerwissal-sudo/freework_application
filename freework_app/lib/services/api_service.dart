@@ -1,62 +1,48 @@
-// lib/services/api_service.dart
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path/path.dart' as path;
 
 class ApiService {
-  // ── BASE URL ─────────────────────────────────────────────────────────
-  // Android emulator: use 10.0.2.2 (maps to your PC's localhost)
-  // Physical device: use your PC's WiFi IP like 192.168.1.x
-  static const String baseUrl = 'http://127.0.0.1:8000/api';
-
-  // ── TOKEN HELPERS ────────────────────────────────────────────────────
-  // Save the token after login (persists between app restarts)
-  static Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', token);
-  }
-
-  // Read the saved token
+  // For Android emulator
+  static const String baseUrl = 'http://localhost:8000/api';
+  // For physical device, change to your PC's IP
+  // static const String baseUrl = 'http://192.168.1.x:8000/api';
+  
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
-
-  // Delete the token on logout
+  
+  static Future<void> saveToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_token', token);
+  }
+  
   static Future<void> deleteToken() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
   }
-
-  // Check if user is logged in
-  static Future<bool> isLoggedIn() async {
-    final token = await getToken();
-    return token != null;
-  }
-
-  // ── HEADERS ─────────────────────────────────────────────────────────
-  // Headers WITHOUT token (for login, register)
-  static Map<String, String> get publicHeaders => {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  };
-
-  // Headers WITH token (for protected routes)
-  static Future<Map<String, String>> get authHeaders async {
-    final token = await getToken();
-    return {
+  
+  static Future<Map<String, String>> _getHeaders({bool withAuth = true}) async {
+    final headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      'Authorization': 'Bearer $token',
     };
+    
+    if (withAuth) {
+      final token = await getToken();
+      if (token != null) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+    
+    return headers;
   }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // AUTH ENDPOINTS
-  // ══════════════════════════════════════════════════════════════════════
-
-  // POST /api/register
+  
+  // Register
   static Future<Map<String, dynamic>> register({
     required String nom,
     required String email,
@@ -64,261 +50,381 @@ class ApiService {
     required String role,
     String? prenom,
     String? numTel,
+    String? adresse,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/register'),
-      headers: publicHeaders,
-      body: jsonEncode({
-        'nom': nom,
-        'email': email,
-        'mot_de_passe': motDePasse,
-        'role': role,
-        if (prenom != null) 'prenom': prenom,
-        if (numTel != null) 'num_tel': numTel,
-      }),
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/register'),
+        headers: await _getHeaders(withAuth: false),
+        body: jsonEncode({
+          'nom': nom,
+          'email': email,
+          'mot_de_passe': motDePasse,
+          'role': role,
+          'prenom': prenom,
+          'num_tel': numTel,
+          'adresse': adresse,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 201) {
+        await saveToken(data['token']);
+        return {'success': true, 'user': data['user'], 'token': data['token']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Registration failed'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // POST /api/login
-  static Future<Map<String, dynamic>> login({
-    required String email,
-    required String motDePasse,
-  }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/login'),
-      headers: publicHeaders,
-      body: jsonEncode({
-        'email': email,
-        'mot_de_passe': motDePasse,
-      }),
-    );
-    return _handleResponse(response);
+  
+  // Login
+  static Future<Map<String, dynamic>> login(String email, String motDePasse) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/login'),
+        headers: await _getHeaders(withAuth: false),
+        body: jsonEncode({
+          'email': email,
+          'mot_de_passe': motDePasse,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        await saveToken(data['token']);
+        return {'success': true, 'user': data['user'], 'token': data['token']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Login failed'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // POST /api/logout
+  
+  // Logout
   static Future<Map<String, dynamic>> logout() async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/logout'),
-      headers: await authHeaders,
-    );
-    await deleteToken();
-    return _handleResponse(response);
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/logout'),
+        headers: await _getHeaders(withAuth: true),
+      );
+      
+      final data = jsonDecode(response.body);
+      await deleteToken();
+      return {'success': true, 'message': data['message'] ?? 'Logged out'};
+    } catch (e) {
+      await deleteToken();
+      return {'success': true, 'message': 'Logged out'};
+    }
   }
-
-  // GET /api/me
+  
+  // Get current user (me)
   static Future<Map<String, dynamic>> getMe() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/me'),
-      headers: await authHeaders,
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/me'),
+        headers: await _getHeaders(withAuth: true),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'user': data['user']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to get user'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // FREELANCER ENDPOINTS
-  // ══════════════════════════════════════════════════════════════════════
-
-  // GET /api/freelancers?page=1
-  static Future<Map<String, dynamic>> getFreelancers({int page = 1}) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/freelancers?page=$page'),
-      headers: publicHeaders,
-    );
-    return _handleResponse(response);
-  }
-
-  // GET /api/freelancers/{id}
-  static Future<Map<String, dynamic>> getFreelancer(int id) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/freelancers/$id'),
-      headers: publicHeaders,
-    );
-    return _handleResponse(response);
-  }
-
-  // PUT /api/freelancers/profile
-  static Future<Map<String, dynamic>> updateFreelancerProfile({
-    String? bio,
-    String? portfolio,
-    String? nom,
-  }) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/freelancers/profile'),
-      headers: await authHeaders,
-      body: jsonEncode({
-        if (bio != null) 'bio': bio,
-        if (portfolio != null) 'portfolio': portfolio,
-        if (nom != null) 'nom': nom,
-      }),
-    );
-    return _handleResponse(response);
-  }
-
-  // POST /api/freelancers/photo --- multipart file upload
-  static Future<Map<String, dynamic>> uploadPhoto(File imageFile) async {
-    final token = await getToken();
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/freelancers/photo'),
-    );
-
-    request.headers['Authorization'] = 'Bearer $token';
-    request.headers['Accept'] = 'application/json';
-
-    request.files.add(await http.MultipartFile.fromPath('photo', imageFile.path));
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-    return _handleResponse(response);
-  }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // DEMANDE ENDPOINTS
-  // ══════════════════════════════════════════════════════════════════════
-
-  // GET /api/demandes?page=1
+  
+  // Get all demandes (projects)
   static Future<Map<String, dynamic>> getDemandes({int page = 1}) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/demandes?page=$page'),
-      headers: publicHeaders,
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/demandes?page=$page'),
+        headers: await _getHeaders(withAuth: false),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'data': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load demandes'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // GET /api/demandes/{id}
+  
+  // Get demande by ID
   static Future<Map<String, dynamic>> getDemande(int id) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/demandes/$id'),
-      headers: publicHeaders,
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/demandes/$id'),
+        headers: await _getHeaders(withAuth: false),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'demande': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load demande'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // POST /api/demandes
+  
+  // Create demande (client only)
   static Future<Map<String, dynamic>> createDemande({
     required String description,
     double? budget,
     String? deadline,
-    String? dateExpiration,  // ← ADDED THIS PARAMETER
+    String? dateExpiration,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/demandes'),
-      headers: await authHeaders,
-      body: jsonEncode({
-        'description': description,
-        if (budget != null) 'budget': budget,
-        if (deadline != null) 'deadline': deadline,
-        if (dateExpiration != null) 'date_expiration': dateExpiration,  // ← ADDED THIS LINE
-      }),
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/demandes'),
+        headers: await _getHeaders(withAuth: true),
+        body: jsonEncode({
+          'description': description,
+          'budget': budget,
+          'deadline': deadline,
+          'date_expiration': dateExpiration,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 201) {
+        return {'success': true, 'demande': data['demande']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to create demande'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // PROPOSITION ENDPOINTS
-  // ══════════════════════════════════════════════════════════════════════
-
-  // POST /api/propositions --- freelancer applies
-  static Future<Map<String, dynamic>> createProposition({
-    required int demandeId,
-    String? message,
-    double? prixPropose,
-  }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/propositions'),
-      headers: await authHeaders,
-      body: jsonEncode({
-        'demande_id': demandeId,
-        if (message != null) 'message': message,
-        if (prixPropose != null) 'prix_propose': prixPropose,
-      }),
-    );
-    return _handleResponse(response);
+  
+  // Create proposition (apply to job)
+  static Future<Map<String, dynamic>> createProposition(int demandeId) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/propositions'),
+        headers: await _getHeaders(withAuth: true),
+        body: jsonEncode({
+          'demande_id': demandeId,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 201) {
+        return {'success': true, 'proposition': data['proposition']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to apply'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // POST /api/propositions/{id}/accept --- client accepts
-  static Future<Map<String, dynamic>> acceptProposition(int id) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/propositions/$id/accept'),
-      headers: await authHeaders,
-    );
-    return _handleResponse(response);
+  
+  // Accept proposition (client only)
+  static Future<Map<String, dynamic>> acceptProposition(int propositionId) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/propositions/$propositionId/accept'),
+        headers: await _getHeaders(withAuth: true),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'proposition': data['proposition']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to accept proposition'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // GET /api/propositions/my --- freelancer's own applications
-  static Future<List<dynamic>> getMyPropositions() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/propositions/my'),
-      headers: await authHeaders,
-    );
-    final data = _handleResponse(response);
-    return data as List<dynamic>;
+  
+  // Get freelancers
+  static Future<Map<String, dynamic>> getFreelancers({int page = 1}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/freelancers?page=$page'),
+        headers: await _getHeaders(withAuth: false),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'data': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load freelancers'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // EVALUATION ENDPOINTS
-  // ══════════════════════════════════════════════════════════════════════
-
-  // POST /api/evaluations
+  
+  // Get freelancer by ID
+  static Future<Map<String, dynamic>> getFreelancer(int id) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/freelancers/$id'),
+        headers: await _getHeaders(withAuth: false),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'freelancer': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load freelancer'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
+  }
+  
+  // Get my propositions (freelancer only)
+  static Future<Map<String, dynamic>> getMyPropositions() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/propositions/my'),
+        headers: await _getHeaders(withAuth: true),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'propositions': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load propositions'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
+  }
+  
+  // Create evaluation (client only)
   static Future<Map<String, dynamic>> createEvaluation({
     required int freelancerId,
     required int note,
     String? commentaire,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/evaluations'),
-      headers: await authHeaders,
-      body: jsonEncode({
-        'freelancer_id': freelancerId,
-        'note': note,
-        if (commentaire != null) 'commentaire': commentaire,
-      }),
-    );
-    return _handleResponse(response);
-  }
-
-  // GET /api/evaluations/freelancer/{id}
-  static Future<List<dynamic>> getFreelancerEvaluations(int freelancerId) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/evaluations/freelancer/$freelancerId'),
-      headers: publicHeaders,
-    );
-    return jsonDecode(response.body) as List<dynamic>;
-  }
-
-  // ══════════════════════════════════════════════════════════════════════
-  // RESPONSE HANDLER
-  // ══════════════════════════════════════════════════════════════════════
-  static Map<String, dynamic> _handleResponse(http.Response response) {
-    final body = jsonDecode(response.body);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return body;
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/evaluations'),
+        headers: await _getHeaders(withAuth: true),
+        body: jsonEncode({
+          'freelancer_id': freelancerId,
+          'note': note,
+          'commentaire': commentaire,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 201) {
+        return {'success': true, 'evaluation': data['evaluation']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to submit evaluation'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
     }
-
-    final message = body['message'] ?? 'Une erreur est survenue';
-    throw ApiException(message, response.statusCode, body['errors']);
   }
-}
-
-// ── CUSTOM EXCEPTION CLASS ───────────────────────────────
-class ApiException implements Exception {
-  final String message;
-  final int statusCode;
-  final Map<String, dynamic>? errors;
-
-  ApiException(this.message, this.statusCode, this.errors);
-
-  @override
-  String toString() => message;
-
-  String? fieldError(String field) {
-    if (errors == null) return null;
-    final fieldErrors = errors![field];
-    if (fieldErrors is List && fieldErrors.isNotEmpty) {
-      return fieldErrors.first.toString();
+  
+  // Get freelancer evaluations
+  static Future<Map<String, dynamic>> getFreelancerEvaluations(int freelancerId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/evaluations/freelancer/$freelancerId'),
+        headers: await _getHeaders(withAuth: false),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'evaluations': data};
+      } else {
+        return {'success': false, 'message': 'Failed to load evaluations'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
     }
-    return null;
+  }
+  
+  // Update profile (freelancer)
+  static Future<Map<String, dynamic>> updateProfile({
+    String? bio,
+    String? portfolio,
+    String? nom,
+  }) async {
+    try {
+      final response = await http.put(
+        Uri.parse('$baseUrl/freelancers/profile'),
+        headers: await _getHeaders(withAuth: true),
+        body: jsonEncode({
+          if (bio != null) 'bio': bio,
+          if (portfolio != null) 'portfolio': portfolio,
+          if (nom != null) 'nom': nom,
+        }),
+      );
+      
+      final data = jsonDecode(response.body);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'freelancer': data['freelancer']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to update profile'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
+  }
+  
+  // Upload photo
+  static Future<Map<String, dynamic>> uploadPhoto(File photoFile) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/freelancers/photo'),
+      );
+      
+      final token = await getToken();
+      request.headers['Authorization'] = 'Bearer $token';
+      request.headers['Accept'] = 'application/json';
+      
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'photo',
+          photoFile.path,
+          contentType: MediaType('image', path.extension(photoFile.path).substring(1)),
+        ),
+      );
+      
+      final response = await request.send();
+      final responseData = await response.stream.bytesToString();
+      final data = jsonDecode(responseData);
+      
+      if (response.statusCode == 200) {
+        return {'success': true, 'photo_url': data['photo_url']};
+      } else {
+        return {'success': false, 'message': data['message'] ?? 'Failed to upload photo'};
+      }
+    } catch (e) {
+      return {'success': false, 'message': 'Network error: $e'};
+    }
   }
 }

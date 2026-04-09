@@ -33,15 +33,21 @@ class _MyPropositionsScreenState extends State<MyPropositionsScreen> {
 
   Future<void> _load() async {
     try {
-      final data = await ApiService.getMyPropositions();
+      final result = await ApiService.getMyPropositions();
       
       if (!mounted) return;
 
-      setState(() {
-        _items = (data as List).map((json) => Proposition.fromJson(json)).toList();
-        _loading = false;
-      });
-
+      if (result['success']) {
+        final propositions = result['propositions'] as List;
+        setState(() {
+          _items = propositions.map((json) => Proposition.fromJson(json)).toList();
+          _loading = false;
+        });
+      } else {
+        setState(() {
+          _loading = false;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -64,11 +70,6 @@ class _MyPropositionsScreenState extends State<MyPropositionsScreen> {
     } catch (_) {
       return dateStr;
     }
-  }
-
-  String _formatPrice(double? price) {
-    if (price == null) return '';
-    return '${price.toStringAsFixed(0)} DZD';
   }
 
   @override
@@ -114,7 +115,6 @@ class _MyPropositionsScreenState extends State<MyPropositionsScreen> {
                               return _PropositionCard(
                                 proposition: p,
                                 formatDate: _formatDate,
-                                formatPrice: _formatPrice,
                                 navy: _navy,
                                 orange: _orange,
                                 white: _white,
@@ -183,13 +183,11 @@ class _MyPropositionsScreenState extends State<MyPropositionsScreen> {
 class _PropositionCard extends StatelessWidget {
   final Proposition proposition;
   final String Function(String?) formatDate;
-  final String Function(double?) formatPrice;
   final Color navy, orange, white, ink, muted, border, bg, success, warning;
 
   const _PropositionCard({
     required this.proposition,
     required this.formatDate,
-    required this.formatPrice,
     required this.navy,
     required this.orange,
     required this.white,
@@ -201,18 +199,26 @@ class _PropositionCard extends StatelessWidget {
     required this.warning,
   });
 
-  Color get _statusColor => proposition.accepted ? success : orange;
+  Color get _statusColor => proposition.accepted ? success : warning;
   Color get _statusBg => proposition.accepted 
       ? const Color(0xFFDCFCE7) 
-      : const Color(0xFFFFEDD5);
+      : const Color(0xFFFFF3E0);
   String get _statusText => proposition.accepted ? 'Acceptée' : 'En attente';
 
   @override
   Widget build(BuildContext context) {
     final demande = proposition.demande;
     final description = demande?['description'] ?? 'Offre sans titre';
-    const clientNom = 'Client';
-    final budget = proposition.prixPropose;
+    
+    // Get client name from demande
+    final client = demande?['client'];
+    final clientUtilisateur = client?['utilisateur'];
+    final clientNom = clientUtilisateur?['nom'] ?? 'Client';
+    final clientPrenom = clientUtilisateur?['prenom'] ?? '';
+    final fullClientName = clientPrenom.isNotEmpty ? '$clientPrenom $clientNom' : clientNom;
+    
+    // Get budget from demande
+    final budget = demande?['budget'];
     final date = proposition.dateProposition;
 
     return Container(
@@ -288,7 +294,7 @@ class _PropositionCard extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    clientNom.isNotEmpty ? clientNom[0].toUpperCase() : '?',
+                    fullClientName.isNotEmpty ? fullClientName[0].toUpperCase() : '?',
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -299,7 +305,7 @@ class _PropositionCard extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    clientNom,
+                    fullClientName,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: muted,
@@ -342,7 +348,7 @@ class _PropositionCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      formatPrice(budget),
+                      _formatPrice(budget),
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         color: navy,
@@ -354,32 +360,19 @@ class _PropositionCard extends StatelessWidget {
               ),
             ],
 
-            // Message if exists
-            if (proposition.message != null && proposition.message!.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: border),
-                ),
-                child: Text(
-                  proposition.message!,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: ink,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-
             // View details button
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () {
                 // Navigate to demande details
+                final demandeId = demande?['id'];
+                if (demandeId != null) {
+                  Navigator.pushNamed(
+                    context,
+                    '/demande-detail',
+                    arguments: demandeId,
+                  );
+                }
               },
               child: Container(
                 width: double.infinity,
@@ -414,5 +407,18 @@ class _PropositionCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatPrice(dynamic price) {
+    if (price == null) return '';
+    double doublePrice;
+    if (price is int) {
+      doublePrice = price.toDouble();
+    } else if (price is double) {
+      doublePrice = price;
+    } else {
+      doublePrice = double.tryParse(price.toString()) ?? 0;
+    }
+    return '${doublePrice.toStringAsFixed(0)} DA';
   }
 }

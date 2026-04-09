@@ -1,707 +1,410 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../theme.dart';
 import '../../providers/auth_provider.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
+
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen>
-    with SingleTickerProviderStateMixin {
-
-  static const Color _bg     = Color(0xFFF0F4FF);
-  static const Color _navy   = Color(0xFF1E3A8A);
-  static const Color _orange = Color(0xFFFF6B35);
-  static const Color _white  = Color(0xFFFFFFFF);
-  static const Color _ink    = Color(0xFF0F172A);
-  static const Color _muted  = Color(0xFF64748B);
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _error  = Color(0xFFDC2626);
-
-  final _formKey           = GlobalKey<FormState>();
-  final _nom               = TextEditingController();
-  final _email             = TextEditingController();
-  final _password          = TextEditingController();
-  final _confirmPassword   = TextEditingController();
-  final _prenom            = TextEditingController();
-  final _numTel            = TextEditingController();
-  final _adresse           = TextEditingController();
-  final _bio               = TextEditingController();
-  final _portfolio         = TextEditingController();
-  final _specialiteCtrl    = TextEditingController();
-  final List<String> _specialites = [];
-
-  String _role   = 'freelancer';
-  bool _obscure1 = true;
-  bool _obscure2 = true;
-  bool _loading  = false;
-
-  late final AnimationController _ctrl;
-  late final Animation<double> _fade;
-  late final Animation<double> _slide;
-
-  static const List<String> _quickSkills = [
-    'Flutter', 'React', 'Node.js', 'Python', 'UI/UX',
-    'Figma', 'Laravel', 'WordPress', 'DevOps', 'Data Science',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this,
-        duration: const Duration(milliseconds: 900));
-    _fade  = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _ctrl,
-            curve: const Interval(0.0, 0.6, curve: Curves.easeOut)));
-    _slide = Tween<double>(begin: 20, end: 0).animate(
-        CurvedAnimation(parent: _ctrl,
-            curve: const Interval(0.0, 0.6, curve: Curves.easeOut)));
-    _ctrl.forward();
-  }
+class _RegisterScreenState extends State<RegisterScreen> {
+  final TextEditingController _nomController = TextEditingController();
+  final TextEditingController _prenomController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _numTelController = TextEditingController();
+  final TextEditingController _adresseController = TextEditingController();
+  
+  String _selectedRole = 'client';
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
+  bool _agreeTerms = false;
 
   @override
   void dispose() {
-    _ctrl.dispose();
-    _nom.dispose(); _email.dispose(); _password.dispose();
-    _confirmPassword.dispose(); _prenom.dispose(); _numTel.dispose();
-    _adresse.dispose(); _bio.dispose(); _portfolio.dispose();
-    _specialiteCtrl.dispose();
+    _nomController.dispose();
+    _prenomController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    _numTelController.dispose();
+    _adresseController.dispose();
     super.dispose();
   }
 
-  void _addSpecialite([String? value]) {
-    final s = (value ?? _specialiteCtrl.text).trim();
-    if (s.isNotEmpty && !_specialites.contains(s)) {
-      setState(() { _specialites.add(s); _specialiteCtrl.clear(); });
+  Future<void> _handleRegister() async {
+    // Validation
+    if (_nomController.text.isEmpty) {
+      _showSnackBar('Please enter your full name');
+      return;
     }
-  }
-
-  void _removeSpecialite(String s) => setState(() => _specialites.remove(s));
-
-  Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _loading = true);
-    final auth = context.read<AuthProvider>();
-    bool ok;
-    if (_role == 'client') {
-      ok = await auth.register(
-        nom: _nom.text.trim(), email: _email.text.trim(),
-        motDePasse: _password.text, role: _role,
-        prenom: _prenom.text.trim().isNotEmpty ? _prenom.text.trim() : null,
-        numTel: _numTel.text.trim().isNotEmpty ? _numTel.text.trim() : null,
-        adresse: _adresse.text.trim().isNotEmpty ? _adresse.text.trim() : null,
-        bio: null, portfolio: null,
-      );
-    } else {
-      ok = await auth.register(
-        nom: _nom.text.trim(), email: _email.text.trim(),
-        motDePasse: _password.text, role: _role,
-        prenom: null, numTel: null, adresse: null,
-        bio: _bio.text.trim().isNotEmpty ? _bio.text.trim() : null,
-        portfolio: _portfolio.text.trim().isNotEmpty
-            ? _portfolio.text.trim() : null,
-      );
+    
+    if (_emailController.text.isEmpty) {
+      _showSnackBar('Please enter your email');
+      return;
     }
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (ok) {
-      Navigator.pushReplacementNamed(context, '/home');
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(auth.error ?? 'Erreur lors de l\'inscription',
-            style: GoogleFonts.inter(color: _white)),
-        backgroundColor: _error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ));
+    
+    if (!_emailController.text.contains('@')) {
+      _showSnackBar('Please enter a valid email');
+      return;
     }
-  }
+    
+    if (_passwordController.text.isEmpty) {
+      _showSnackBar('Please enter a password');
+      return;
+    }
+    
+    if (_passwordController.text.length < 6) {
+      _showSnackBar('Password must be at least 6 characters');
+      return;
+    }
+    
+    if (_passwordController.text != _confirmPasswordController.text) {
+      _showSnackBar('Passwords do not match');
+      return;
+    }
+    
+    if (!_agreeTerms) {
+      _showSnackBar('Please agree to the terms and conditions');
+      return;
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: Stack(children: [
-        Positioned(top: -80, left: -80,
-            child: _Orb(color: _navy.withValues(alpha: 0.07), size: 320)),
-        Positioned(bottom: -60, right: -60,
-            child: _Orb(color: _orange.withValues(alpha: 0.07), size: 240)),
-        Positioned.fill(child: CustomPaint(painter: _DotGridPainter())),
-
-        SafeArea(
-          child: AnimatedBuilder(
-            animation: _ctrl,
-            builder: (_, __) => Opacity(
-              opacity: _fade.value,
-              child: Transform.translate(
-                offset: Offset(0, _slide.value),
-                child: Column(children: [
-
-                  // Top bar
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 24, 0),
-                    child: Row(children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          width: 40, height: 40,
-                          decoration: BoxDecoration(
-                            color: _white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: _border, width: 1.5),
-                            boxShadow: [BoxShadow(
-                              color: _navy.withValues(alpha: 0.08),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3))]),
-                          child: const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 15, color: _ink)),
-                      ),
-                      const SizedBox(width: 14),
-                      Text('Créer un compte',
-                        style: GoogleFonts.cormorantGaramond(
-                          fontSize: 24, fontWeight: FontWeight.w700,
-                          color: _ink, letterSpacing: -0.3)),
-                    ]),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-
-                            // Role selector
-                            _SectionLabel(label: 'Je suis', muted: _muted),
-                            const SizedBox(height: 10),
-                            _RoleSelector(
-                              selected: _role,
-                              onChanged: (r) => setState(() => _role = r),
-                              navy: _navy, border: _border,
-                              ink: _ink, muted: _muted),
-
-                            const SizedBox(height: 28),
-
-                            // General fields
-                            _SectionLabel(
-                                label: 'Informations générales',
-                                muted: _muted),
-                            const SizedBox(height: 12),
-                            _InputField(
-                              label: 'Nom complet', controller: _nom,
-                              icon: Icons.person_outline,
-                              validator: (v) => (v == null || v.isEmpty)
-                                  ? 'Nom requis' : null),
-                            const SizedBox(height: 12),
-                            _InputField(
-                              label: 'Email', controller: _email,
-                              icon: Icons.email_outlined,
-                              keyboardType: TextInputType.emailAddress,
-                              validator: (v) {
-                                if (v == null || v.isEmpty) return 'Email requis';
-                                if (!v.contains('@')) return 'Email invalide';
-                                return null;
-                              }),
-                            const SizedBox(height: 12),
-                            _InputField(
-                              label: 'Mot de passe', controller: _password,
-                              icon: Icons.lock_outline, obscureText: _obscure1,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscure1
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  color: _muted, size: 18),
-                                onPressed: () =>
-                                    setState(() => _obscure1 = !_obscure1)),
-                              validator: (v) {
-                                if (v == null || v.isEmpty) return 'Requis';
-                                if (v.length < 6) return 'Minimum 6 caractères';
-                                return null;
-                              }),
-                            const SizedBox(height: 12),
-                            _InputField(
-                              label: 'Confirmer mot de passe',
-                              controller: _confirmPassword,
-                              icon: Icons.lock_outline, obscureText: _obscure2,
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscure2
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  color: _muted, size: 18),
-                                onPressed: () =>
-                                    setState(() => _obscure2 = !_obscure2)),
-                              validator: (v) {
-                                if (v == null || v.isEmpty) return 'Requis';
-                                if (v != _password.text)
-                                  return 'Mots de passe différents';
-                                return null;
-                              }),
-
-                            const SizedBox(height: 28),
-
-                            // Client fields
-                            if (_role == 'client') ...[
-                              _SectionLabel(
-                                  label: 'Informations client',
-                                  muted: _muted),
-                              const SizedBox(height: 12),
-                              _InputField(label: 'Prénom',
-                                  controller: _prenom,
-                                  icon: Icons.badge_outlined),
-                              const SizedBox(height: 12),
-                              _InputField(label: 'Téléphone',
-                                  controller: _numTel,
-                                  icon: Icons.phone_outlined,
-                                  keyboardType: TextInputType.phone),
-                              const SizedBox(height: 12),
-                              _InputField(label: 'Adresse',
-                                  controller: _adresse,
-                                  icon: Icons.location_on_outlined),
-                            ],
-
-                            // Freelancer fields
-                            if (_role == 'freelancer') ...[
-                              _SectionLabel(
-                                  label: 'Profil freelancer', muted: _muted),
-                              const SizedBox(height: 12),
-                              _InputField(
-                                  label: 'Bio / Description',
-                                  controller: _bio,
-                                  icon: Icons.notes_outlined, maxLines: 3),
-                              const SizedBox(height: 12),
-                              _InputField(label: 'Portfolio (URL)',
-                                  controller: _portfolio,
-                                  icon: Icons.link_outlined),
-                              const SizedBox(height: 20),
-
-                              _SkillsSelector(
-                                specialites: _specialites,
-                                controller: _specialiteCtrl,
-                                quickSkills: _quickSkills,
-                                onAdd: _addSpecialite,
-                                onRemove: _removeSpecialite,
-                                navy: _navy, orange: _orange,
-                                white: _white, ink: _ink,
-                                muted: _muted, border: _border),
-                            ],
-
-                            const SizedBox(height: 32),
-
-                            _SubmitButton(
-                              label: 'Créer mon compte',
-                              isLoading: _loading,
-                              onPressed: _register,
-                              navy: _navy, white: _white),
-
-                            const SizedBox(height: 20),
-
-                            Center(child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Déjà inscrit ? ',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 14, color: _muted)),
-                                GestureDetector(
-                                  onTap: () =>
-                                      Navigator.pushReplacementNamed(
-                                          context, '/login'),
-                                  child: Text('Se connecter',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14, color: _orange,
-                                      fontWeight: FontWeight.w600))),
-                              ],
-                            )),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ]),
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    
+    final success = await authProvider.register(
+      nom: _nomController.text,
+      email: _emailController.text,
+      motDePasse: _passwordController.text,
+      role: _selectedRole,
+      prenom: _prenomController.text.isNotEmpty ? _prenomController.text : null,
+      numTel: _numTelController.text.isNotEmpty ? _numTelController.text : null,
+      adresse: _adresseController.text.isNotEmpty ? _adresseController.text : null,
     );
-  }
-}
 
-// ── Skills Selector ────────────────────────────────────────────────────────────
-
-class _SkillsSelector extends StatelessWidget {
-  final List<String> specialites;
-  final TextEditingController controller;
-  final List<String> quickSkills;
-  final void Function([String?]) onAdd;
-  final void Function(String) onRemove;
-  final Color navy, orange, white, ink, muted, border;
-
-  const _SkillsSelector({
-    required this.specialites, required this.controller,
-    required this.quickSkills, required this.onAdd, required this.onRemove,
-    required this.navy, required this.orange, required this.white,
-    required this.ink, required this.muted, required this.border,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: border, width: 1.5),
-        boxShadow: [BoxShadow(
-          color: navy.withValues(alpha: 0.05),
-          blurRadius: 12, offset: const Offset(0, 4))]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: navy.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8)),
-              child: Icon(Icons.auto_awesome_outlined,
-                  color: navy, size: 14)),
-            const SizedBox(width: 10),
-            Text('Compétences',
-              style: GoogleFonts.inter(
-                fontSize: 14, color: ink,
-                fontWeight: FontWeight.w600)),
-            const Spacer(),
-            if (specialites.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: navy.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20)),
-                child: Text('${specialites.length}',
-                  style: GoogleFonts.inter(
-                    fontSize: 11, color: navy,
-                    fontWeight: FontWeight.w700))),
-          ]),
-
-          const SizedBox(height: 14),
-
-          // Quick-add pills
-          Wrap(
-            spacing: 7, runSpacing: 7,
-            children: quickSkills.map((s) {
-              final added = specialites.contains(s);
-              return GestureDetector(
-                onTap: () => added ? onRemove(s) : onAdd(s),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: added ? navy : white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: added ? navy : border, width: 1.5)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (added) ...[
-                      Icon(Icons.check_rounded, size: 11, color: white),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(s, style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: added ? white : muted,
-                      fontWeight: added
-                          ? FontWeight.w600 : FontWeight.w400)),
-                  ]),
-                ),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Divider
-          Container(height: 1, color: border),
-          const SizedBox(height: 14),
-
-          // Custom input
-          Row(children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFF),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: border, width: 1.5)),
-                child: TextField(
-                  controller: controller,
-                  style: GoogleFonts.inter(fontSize: 14, color: ink),
-                  onSubmitted: (_) => onAdd(),
-                  decoration: InputDecoration(
-                    hintText: 'Autre compétence…',
-                    hintStyle: GoogleFonts.inter(
-                        fontSize: 13, color: muted),
-                    prefixIcon: Icon(Icons.add_outlined,
-                        color: muted, size: 16),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 12)),
-                )),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => onAdd(),
-              child: Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(
-                  color: navy,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: [BoxShadow(
-                    color: navy.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3))]),
-                child: Icon(Icons.add_rounded, color: white, size: 20)),
-            ),
-          ]),
-
-          // Custom (non-preset) skills
-          if (specialites.any((s) => !quickSkills.contains(s))) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 7, runSpacing: 7,
-              children: specialites
-                  .where((s) => !quickSkills.contains(s))
-                  .map((s) => Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: orange.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: orange.withValues(alpha: 0.28))),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(s, style: GoogleFonts.inter(
-                        fontSize: 12, color: orange,
-                        fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () => onRemove(s),
-                        child: Icon(Icons.close_rounded,
-                            size: 13, color: orange)),
-                    ])))
-                  .toList(),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ── Supporting widgets ────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String label;
-  final Color muted;
-  const _SectionLabel({required this.label, required this.muted});
-  @override
-  Widget build(BuildContext context) => Text(label.toUpperCase(),
-    style: GoogleFonts.inter(
-      fontSize: 10, color: muted,
-      fontWeight: FontWeight.w700, letterSpacing: 1.2));
-}
-
-class _RoleSelector extends StatelessWidget {
-  final String selected;
-  final ValueChanged<String> onChanged;
-  final Color navy, border, ink, muted;
-  const _RoleSelector({required this.selected, required this.onChanged,
-      required this.navy, required this.border,
-      required this.ink, required this.muted});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: border, width: 1.5),
-      boxShadow: [BoxShadow(color: navy.withValues(alpha: 0.06),
-          blurRadius: 10, offset: const Offset(0, 3))]),
-    child: Row(children: [
-      _RoleOption(label: 'Freelancer', icon: Icons.laptop_mac_outlined,
-          isSelected: selected == 'freelancer',
-          onTap: () => onChanged('freelancer'),
-          navy: navy, muted: muted),
-      const SizedBox(width: 4),
-      _RoleOption(label: 'Client', icon: Icons.business_outlined,
-          isSelected: selected == 'client',
-          onTap: () => onChanged('client'),
-          navy: navy, muted: muted),
-    ]),
-  );
-}
-
-class _RoleOption extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final Color navy, muted;
-  const _RoleOption({required this.label, required this.icon,
-      required this.isSelected, required this.onTap,
-      required this.navy, required this.muted});
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        decoration: BoxDecoration(
-          color: isSelected ? navy : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
-          boxShadow: isSelected ? [BoxShadow(
-            color: navy.withValues(alpha: 0.25),
-            blurRadius: 10, offset: const Offset(0, 4))] : null),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon,
-              color: isSelected ? Colors.white : muted, size: 17),
-          const SizedBox(width: 8),
-          Text(label, style: GoogleFonts.inter(
-            fontSize: 14,
-            color: isSelected ? Colors.white : muted,
-            fontWeight: isSelected
-                ? FontWeight.w600 : FontWeight.w400)),
-        ]),
-      ),
-    ),
-  );
-}
-
-class _InputField extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  final IconData icon;
-  final bool obscureText;
-  final TextInputType? keyboardType;
-  final Widget? suffixIcon;
-  final String? Function(String?)? validator;
-  final int maxLines;
-
-  static const Color _white  = Color(0xFFFFFFFF);
-  static const Color _navy   = Color(0xFF1E3A8A);
-  static const Color _border = Color(0xFFE2E8F0);
-  static const Color _ink    = Color(0xFF0F172A);
-  static const Color _muted  = Color(0xFF64748B);
-
-  const _InputField({
-    required this.label, required this.controller, required this.icon,
-    this.obscureText = false, this.keyboardType, this.suffixIcon,
-    this.validator, this.maxLines = 1,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: _white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: _border, width: 1.5),
-      boxShadow: [BoxShadow(color: _navy.withValues(alpha: 0.04),
-          blurRadius: 8, offset: const Offset(0, 3))]),
-    child: TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      style: GoogleFonts.inter(fontSize: 15, color: _ink),
-      validator: validator,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.inter(fontSize: 13, color: _muted),
-        prefixIcon: Icon(icon, color: _muted, size: 18),
-        suffixIcon: suffixIcon,
-        border: InputBorder.none,
-        contentPadding: EdgeInsets.symmetric(
-            horizontal: 16, vertical: maxLines > 1 ? 14 : 16)),
-    ),
-  );
-}
-
-class _SubmitButton extends StatefulWidget {
-  final String label;
-  final bool isLoading;
-  final VoidCallback onPressed;
-  final Color navy, white;
-  const _SubmitButton({required this.label, required this.isLoading,
-      required this.onPressed, required this.navy, required this.white});
-  @override
-  State<_SubmitButton> createState() => _SubmitButtonState();
-}
-
-class _SubmitButtonState extends State<_SubmitButton> {
-  bool _p = false;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTapDown: (_) => setState(() => _p = true),
-    onTapUp: (_) { setState(() => _p = false); widget.onPressed(); },
-    onTapCancel: () => setState(() => _p = false),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
-      width: double.infinity, height: 54,
-      decoration: BoxDecoration(
-        color: _p
-            ? widget.navy.withValues(alpha: 0.85)
-            : widget.navy,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(
-          color: widget.navy.withValues(alpha: _p ? 0.4 : 0.22),
-          blurRadius: _p ? 18 : 12,
-          offset: const Offset(0, 5))]),
-      alignment: Alignment.center,
-      child: widget.isLoading
-          ? SizedBox(width: 20, height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(widget.white)))
-          : Text(widget.label, style: GoogleFonts.inter(
-              fontSize: 15, fontWeight: FontWeight.w600,
-              color: widget.white, letterSpacing: 0.2)),
-    ),
-  );
-}
-
-class _Orb extends StatelessWidget {
-  final Color color; final double size;
-  const _Orb({required this.color, required this.size});
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size, height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [color, Colors.transparent])));
-}
-
-class _DotGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0x121E3A8A);
-    const s = 36.0;
-    for (double x = 0; x < size.width; x += s) {
-      for (double y = 0; y < size.height; y += s) {
-        canvas.drawCircle(Offset(x, y), 1.2, p);
+    if (success) {
+      if (mounted) {
+        _showSnackBar('Registration successful!', isError: false);
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+        );
+      }
+    } else {
+      if (mounted) {
+        _showSnackBar(authProvider.error ?? 'Registration failed');
       }
     }
   }
+
+  void _showSnackBar(String message, {bool isError = true}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? FreeWorkDZTheme.kError : FreeWorkDZTheme.kSuccess,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
-  bool shouldRepaint(_) => false;
+  Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    
+    return Scaffold(
+      backgroundColor: FreeWorkDZTheme.kBg,
+      appBar: AppBar(
+        title: Text(
+          'Create Account',
+          style: FreeWorkDZTheme.heading2Style.copyWith(color: FreeWorkDZTheme.kSurface),
+        ),
+        backgroundColor: FreeWorkDZTheme.kIndigoDark,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: FreeWorkDZTheme.kSurface),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Role Selection
+            Container(
+              margin: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'I want to join as',
+                    style: FreeWorkDZTheme.bodyLStyle.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildRoleChip('client', 'Client'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildRoleChip('freelancer', 'Freelancer'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            
+            // Full Name
+            TextField(
+              controller: _nomController,
+              decoration: const InputDecoration(
+                labelText: 'Full Name *',
+                hintText: 'Enter your full name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // First Name (Optional)
+            TextField(
+              controller: _prenomController,
+              decoration: const InputDecoration(
+                labelText: 'First Name',
+                hintText: 'Enter your first name (optional)',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // Email
+            TextField(
+              controller: _emailController,
+              decoration: const InputDecoration(
+                labelText: 'Email *',
+                hintText: 'Enter your email',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+              keyboardType: TextInputType.emailAddress,
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // Phone Number (Optional)
+            TextField(
+              controller: _numTelController,
+              decoration: const InputDecoration(
+                labelText: 'Phone Number',
+                hintText: 'Enter your phone number (optional)',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+              keyboardType: TextInputType.phone,
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // Address (Optional)
+            TextField(
+              controller: _adresseController,
+              decoration: const InputDecoration(
+                labelText: 'Address',
+                hintText: 'Enter your address (optional)',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // Password
+            TextField(
+              controller: _passwordController,
+              decoration: InputDecoration(
+                labelText: 'Password *',
+                hintText: 'Minimum 6 characters',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                    color: FreeWorkDZTheme.kText2,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _obscurePassword = !_obscurePassword;
+                    });
+                  },
+                ),
+              ),
+              obscureText: _obscurePassword,
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 16),
+            
+            // Confirm Password
+            TextField(
+              controller: _confirmPasswordController,
+              decoration: InputDecoration(
+                labelText: 'Confirm Password *',
+                hintText: 'Confirm your password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                    color: FreeWorkDZTheme.kText2,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _obscureConfirmPassword = !_obscureConfirmPassword;
+                    });
+                  },
+                ),
+              ),
+              obscureText: _obscureConfirmPassword,
+              style: FreeWorkDZTheme.bodyLStyle,
+            ),
+            const SizedBox(height: 24),
+            
+            // Terms and Conditions
+            Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: _agreeTerms,
+                    onChanged: (value) {
+                      setState(() {
+                        _agreeTerms = value ?? false;
+                      });
+                    },
+                    activeColor: FreeWorkDZTheme.kIndigo,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'I agree to the ',
+                      style: FreeWorkDZTheme.bodyMStyle,
+                      children: [
+                        TextSpan(
+                          text: 'Terms of Service',
+                          style: FreeWorkDZTheme.bodyMStyle.copyWith(
+                            color: FreeWorkDZTheme.kIndigo,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' and ',
+                          style: FreeWorkDZTheme.bodyMStyle,
+                        ),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          style: FreeWorkDZTheme.bodyMStyle.copyWith(
+                            color: FreeWorkDZTheme.kIndigo,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 24),
+            
+            // Register Button
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: authProvider.isLoading ? null : _handleRegister,
+                style: FreeWorkDZTheme.primaryButtonStyle,
+                child: authProvider.isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Text('Create Account'),
+              ),
+            ),
+            
+            const SizedBox(height: 16),
+            
+            // Login Link
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  "Already have an account?",
+                  style: FreeWorkDZTheme.bodyMStyle,
+                ),
+                TextButton(
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    );
+                  },
+                  child: Text(
+                    'Sign In',
+                    style: FreeWorkDZTheme.bodyMStyle.copyWith(
+                      color: FreeWorkDZTheme.kIndigo,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildRoleChip(String value, String label) {
+    final isSelected = _selectedRole == value;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedRole = value;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? FreeWorkDZTheme.kIndigo : FreeWorkDZTheme.kSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? FreeWorkDZTheme.kIndigo : FreeWorkDZTheme.kIndigoPale,
+            width: 1,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: FreeWorkDZTheme.bodyLStyle.copyWith(
+              color: isSelected ? Colors.white : FreeWorkDZTheme.kText2,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1,5 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:animate_do/animate_do.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../services/api_service.dart';
+
+// ── THEME CONSTANTS ───────────────────────────────────────────────────
+const kIndigoDark  = Color(0xFF1E1B4B);
+const kIndigo      = Color(0xFF3730A3);
+const kIndigoMed   = Color(0xFF4F46E5);
+const kIndigoLight = Color(0xFF818CF8);
+const kIndigoSoft  = Color(0xFFEEF2FF);
+const kBg          = Color(0xFFF8F9FF);
+const kSurface     = Color(0xFFFFFFFF);
+const kText1       = Color(0xFF111827);
+const kText2       = Color(0xFF374151);
+const kSuccess     = Color(0xFF059669);
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -8,458 +23,1159 @@ class WelcomeScreen extends StatefulWidget {
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen>
-    with TickerProviderStateMixin {
-
-  // ── Design System ─────────────────────────────────────────────────────────
-  static const Color _navy    = Color(0xFF1E3A8A);
-  static const Color _orange  = Color(0xFFFF6B35);
-  static const Color _white   = Color(0xFFFFFFFF);
-  static const Color _ink     = Color(0xFF0F172A);
-  static const Color _muted   = Color(0xFF64748B);
-  static const Color _border  = Color(0xFFE2E8F0);
-  static const Color _violetDark = Color(0xFF3730A3);
-
-  late final AnimationController _entryCtrl;
-  late final AnimationController _lineCtrl;
-  late final AnimationController _shimmerCtrl;
-  late final AnimationController _floatCtrl;
-
-  late final Animation<double> _logoFade, _logoSlide;
-  late final Animation<double> _titleFade, _titleSlide;
-  late final Animation<double> _cardsFade, _btnFade;
-  late final Animation<double> _lineWidth, _shimmer, _float;
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  bool _showFreelancers = true;
+  List<dynamic> _freelancers = [];
+  List<dynamic> _demandes    = [];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-
-    _entryCtrl   = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-    _lineCtrl    = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-    _shimmerCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
-    _floatCtrl   = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat(reverse: true);
-
-    _logoFade  = _interval(0.00, 0.30);
-    _logoSlide = _intervalVal(0.00, 0.30, 28, 0);
-    _titleFade = _interval(0.18, 0.48);
-    _titleSlide= _intervalVal(0.18, 0.48, 20, 0);
-    _cardsFade = _interval(0.45, 0.72);
-    _btnFade   = _interval(0.62, 0.90);
-    _lineWidth = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _lineCtrl, curve: Curves.easeOut));
-    _shimmer   = Tween<double>(begin: -2, end: 2).animate(CurvedAnimation(parent: _shimmerCtrl, curve: Curves.easeInOut));
-    _float     = Tween<double>(begin: -10, end: 10).animate(CurvedAnimation(parent: _floatCtrl, curve: Curves.easeInOut));
-
-    _entryCtrl.forward();
-    Future.delayed(const Duration(milliseconds: 500), () { if (mounted) _lineCtrl.forward(); });
+    _loadData();
   }
 
-  Animation<double> _interval(double begin, double end) =>
-      Tween<double>(begin: 0, end: 1).animate(
-          CurvedAnimation(parent: _entryCtrl, curve: Interval(begin, end, curve: Curves.easeOut)));
-
-  Animation<double> _intervalVal(double begin, double end, double from, double to) =>
-      Tween<double>(begin: from, end: to).animate(
-          CurvedAnimation(parent: _entryCtrl, curve: Interval(begin, end, curve: Curves.easeOut)));
-
-  @override
-  void dispose() {
-    _entryCtrl.dispose(); _lineCtrl.dispose();
-    _shimmerCtrl.dispose(); _floatCtrl.dispose();
-    super.dispose();
+  Future<void> _loadData() async {
+    try {
+      final fRes = await ApiService.getFreelancers();
+      final dRes = await ApiService.getDemandes();
+      if (mounted) {
+        setState(() {
+          _freelancers = fRes['data'] ?? [];
+          _demandes    = dRes['data'] ?? [];
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          // More Vibrant Background Gradient
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0F172A),
-                  Color(0xFF3730A3),
-                  Color(0xFF6366F1),
-                  Color(0xFF818CF8),
-                ],
-              ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFF2D2A6E), kIndigoDark, Color(0xFF1a1840)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            // ── BLOB 1 top right ──
+            Positioned(
+              top: -80, right: -70,
+              child: _Blob(size: 260, color: kIndigoMed.withValues(alpha: 0.45)),
             ),
-          ),
-          
-          // Dynamic abstract spheres
-          Positioned(
-            top: -60,
-            right: -40,
-            child: _buildSphere(240, Colors.white.withValues(alpha: 0.12)),
-          ),
-          Positioned(
-            top: 150,
-            left: -50,
-            child: _buildSphere(180, Colors.white.withValues(alpha: 0.08)),
-          ),
-          Positioned(
-            bottom: 200,
-            right: 20,
-            child: _buildSphere(100, Colors.white.withValues(alpha: 0.15)),
-          ),
-          Positioned(
-            bottom: -30,
-            left: 40,
-            child: _buildSphere(150, Colors.white.withValues(alpha: 0.1)),
-          ),
-
-          // Animated orbs
-          AnimatedBuilder(animation: _floatCtrl, builder: (_, __) =>
-            Positioned(top: -80, right: -80,
-              child: Transform.translate(
-                offset: Offset(_float.value * 0.4, _float.value),
-                child: _Orb(color: Colors.white.withValues(alpha: 0.07), size: 340)))),
-          AnimatedBuilder(animation: _floatCtrl, builder: (_, __) =>
-            Positioned(bottom: -60, left: -60,
-              child: Transform.translate(
-                offset: Offset(-_float.value * 0.3, -_float.value * 0.6),
-                child: _Orb(color: _orange.withValues(alpha: 0.08), size: 260)))),
-          Positioned.fill(child: CustomPaint(painter: _DotGridPainter())),
-
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+            // ── BLOB 2 bottom left ──
+            Positioned(
+              bottom: 100, left: -60,
+              child: _Blob(size: 200, color: kIndigo.withValues(alpha: 0.4)),
+            ),
+            // ── BLOB 3 middle right ──
+            Positioned(
+              top: 240, right: -30,
+              child: _Blob(size: 130, color: kIndigoLight.withValues(alpha: 0.3)),
+            ),
+            // ── CONTENT ──
+            SafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 52),
-
-                  // Logo
-                  _anim(_logoFade, _logoSlide, _LogoMark(navy: _white, border: Colors.white.withValues(alpha: 0.3))),
-
-                  const SizedBox(height: 36),
-
-                  // Welcome Text
-                  _anim(_titleFade, _titleSlide,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Welcome\nBack!',
-                          style: GoogleFonts.cormorantGaramond(
-                            fontSize: 52,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            height: 1.1,
+                  // Logo + brand
+                  FadeInDown(
+                    duration: const Duration(milliseconds: 600),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42, height: 42,
+                            decoration: BoxDecoration(
+                              color: kIndigo,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: kIndigoLight, width: 1.5),
+                            ),
+                            child: Center(
+                              child: Text('FW',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13, fontWeight: FontWeight.w800,
+                                  color: Colors.white, letterSpacing: -0.5,
+                                )),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Find your next professional opportunity or top-tier talent in Algeria\'s premier marketplace.',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            color: Colors.white.withValues(alpha: 0.8),
-                            height: 1.5,
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('FreeWork DZ',
+                                style: GoogleFonts.inter(
+                                  fontSize: 15, fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                )),
+                              Text('Algerian Freelance Marketplace',
+                                style: GoogleFonts.inter(
+                                  fontSize: 9, color: kIndigoLight,
+                                )),
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 24),
 
-                  // Feature cards
-                  AnimatedBuilder(animation: _entryCtrl, builder: (_, __) =>
-                    Opacity(opacity: _cardsFade.value,
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - _cardsFade.value) * 16),
-                        child: _FeatureCards(
-                          navy: _violetDark,
-                          orange: _orange,
-                          border: Colors.white.withValues(alpha: 0.2),
-                          ink: Colors.white,
-                          muted: Colors.white.withValues(alpha: 0.7),
-                        )))),
+                  // Hero text
+                  FadeInLeft(
+                    duration: const Duration(milliseconds: 700),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Find Talent.\nLand Projects.',
+                            style: GoogleFonts.inter(
+                              fontSize: 28, fontWeight: FontWeight.w800,
+                              color: Colors.white, height: 1.15,
+                            )),
+                          const SizedBox(height: 8),
+                          Text("Algeria's #1 platform connecting\nfreelancers and clients.",
+                            style: GoogleFonts.inter(
+                              fontSize: 12, color: kIndigoLight, height: 1.5,
+                            )),
+                        ],
+                      ),
+                    ),
+                  ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 20),
 
-                  // Buttons
-                  AnimatedBuilder(animation: _entryCtrl, builder: (_, __) =>
-                    Opacity(opacity: _btnFade.value,
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - _btnFade.value) * 12),
-                        child: Column(children: [
-                          _PrimaryButton(
-                            label: 'Sign in',
-                            navy: Colors.white,
-                            white: _violetDark,
-                            onPressed: () => Navigator.pushReplacementNamed(context, '/login')),
-                          const SizedBox(height: 12),
-                          _SecondaryButton(
-                            label: 'Sign up',
-                            navy: _violetDark,
-                            border: Colors.white,
-                            ink: Colors.white,
-                            onPressed: () => Navigator.pushReplacementNamed(context, '/register')),
-                          const SizedBox(height: 22),
-                          // Changed from "Continue as guest" to "Discover the App"
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.pushReplacementNamed(context, '/discover');
-                            },
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Discover the App',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13, 
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                    fontWeight: FontWeight.w500,
-                                  )),
-                                const SizedBox(width: 6),
-                                Icon(Icons.explore, size: 14, color: Colors.white.withValues(alpha: 0.8)),
-                              ],
+                  // Toggle
+                  FadeInUp(
+                    duration: const Duration(milliseconds: 700),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            _ToggleBtn(
+                              label: 'Find Freelancers',
+                              active: _showFreelancers,
+                              onTap: () => setState(() => _showFreelancers = true),
+                            ),
+                            _ToggleBtn(
+                              label: 'Browse Jobs',
+                              active: !_showFreelancers,
+                              onTap: () => setState(() => _showFreelancers = false),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Cards
+                  Expanded(
+                    child: _loading
+                        ? const Center(child: CircularProgressIndicator(color: kIndigoLight))
+                        : AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            transitionBuilder: (child, animation) => SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0.3, 0),
+                                end: Offset.zero,
+                              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+                              child: FadeTransition(opacity: animation, child: child),
+                            ),
+                            child: _showFreelancers
+                                ? _FreelancerCards(
+                                    key: const ValueKey('freelancers'),
+                                    freelancers: _freelancers,
+                                  )
+                                : _JobCards(
+                                    key: const ValueKey('jobs'),
+                                    demandes: _demandes,
+                                  ),
+                          ),
+                  ),
+
+                  // Bottom buttons
+                  FadeInUp(
+                    duration: const Duration(milliseconds: 800),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: () => Navigator.pushNamed(context, '/register'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: kIndigoMed,
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: Text('Get Started — Register',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14, fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                )),
                             ),
                           ),
-                        ]),
-                      ))),
-
-                  const SizedBox(height: 40),
-
-                  // Stats
-                  AnimatedBuilder(animation: _entryCtrl, builder: (_, __) =>
-                    Opacity(opacity: _btnFade.value,
-                      child: _StatsRow(
-                        navy: Colors.white,
-                        border: Colors.white.withValues(alpha: 0.2),
-                        muted: Colors.white.withValues(alpha: 0.7),
-                        ink: Colors.white,
-                      ))),
-
-                  const SizedBox(height: 36),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pushNamed(context, '/login'),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                ),
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: Text('Sign In',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14, fontWeight: FontWeight.w600,
+                                  color: kIndigoLight,
+                                )),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _anim(Animation<double> fade, Animation<double> slide, Widget child) =>
-    AnimatedBuilder(animation: _entryCtrl, builder: (_, __) =>
-      Opacity(opacity: fade.value,
-        child: Transform.translate(offset: Offset(0, slide.value), child: child)));
-
-  Widget _buildSphere(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color, color.withValues(alpha: 0)],
-          center: const Alignment(-0.3, -0.3),
+          ],
         ),
       ),
     );
   }
 }
 
-// ── Shared Widgets (Same as before) ─────────────────────────────────────────────
+// ── TOGGLE BUTTON ─────────────────────────────────────────────────────
+class _ToggleBtn extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
 
-class _LogoMark extends StatelessWidget {
-  final Color navy, border;
-  const _LogoMark({required this.navy, required this.border});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 58, height: 58,
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: border, width: 1.5),
-      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1),
-          blurRadius: 20, offset: const Offset(0, 6))]),
-    child: Stack(alignment: Alignment.center, children: [
-      Container(width: 28, height: 28,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle)),
-      Icon(Icons.work_outline_rounded, color: navy, size: 26),
-    ]),
-  );
-}
-
-class _FeatureCards extends StatelessWidget {
-  final Color navy, orange, border, ink, muted;
-  const _FeatureCards({required this.navy, required this.orange,
-      required this.border, required this.ink, required this.muted});
+  const _ToggleBtn({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.search_rounded, 'Projects', 'Find opportunities', navy),
-      (Icons.groups_rounded, 'Talents', 'Hire the best', orange),
-      (Icons.shield_outlined, 'Secure', 'Protected payments', navy),
-    ];
-    return Row(children: [
-      for (int i = 0; i < items.length; i++) ...[
-        if (i > 0) const SizedBox(width: 10),
-        Expanded(child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: border, width: 1.5),
-            boxShadow: [BoxShadow(color: items[i].$4.withValues(alpha: 0.07),
-                blurRadius: 16, offset: const Offset(0, 6))]),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: items[i].$4.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(10)),
-              child: Icon(items[i].$1, color: items[i].$4, size: 20)),
-            const SizedBox(height: 12),
-            Text(items[i].$2,
-              style: GoogleFonts.inter(color: ink, fontSize: 13, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 3),
-            Text(items[i].$3,
-              style: GoogleFonts.inter(color: muted, fontSize: 10, height: 1.4)),
-          ]),
-        )),
-      ],
-    ]);
+            color: active ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text(label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? kIndigoDark : Colors.white.withValues(alpha: 0.5),
+              )),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-class _StatsRow extends StatelessWidget {
-  final Color navy, border, muted, ink;
-  const _StatsRow({required this.navy, required this.border,
-      required this.muted, required this.ink});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: border, width: 1.5),
-      boxShadow: [BoxShadow(color: navy.withValues(alpha: 0.06),
-          blurRadius: 16, offset: const Offset(0, 6))]),
-    child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-      _Stat(value: '500+', label: 'Freelancers', navy: navy, muted: muted),
-      Container(width: 1, height: 32, color: border),
-      _Stat(value: '200+', label: 'Projects', navy: navy, muted: muted),
-      Container(width: 1, height: 32, color: border),
-      _Stat(value: '50+', label: 'Clients', navy: navy, muted: muted),
-    ]),
-  );
-}
-
-class _Stat extends StatelessWidget {
-  final String value, label;
-  final Color navy, muted;
-  const _Stat({required this.value, required this.label,
-      required this.navy, required this.muted});
-
-  @override
-  Widget build(BuildContext context) => Column(children: [
-    Text(value, style: GoogleFonts.cormorantGaramond(
-      fontSize: 22, fontWeight: FontWeight.w700, color: navy)),
-    const SizedBox(height: 2),
-    Text(label, style: GoogleFonts.inter(fontSize: 11, color: muted)),
-  ]);
-}
-
-class _PrimaryButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onPressed;
-  final Color navy, white;
-  const _PrimaryButton({required this.label, required this.onPressed,
-      required this.navy, required this.white});
-
-  @override
-  State<_PrimaryButton> createState() => _PrimaryButtonState();
-}
-
-class _PrimaryButtonState extends State<_PrimaryButton> {
-  bool _p = false;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTapDown: (_) => setState(() => _p = true),
-    onTapUp: (_) { setState(() => _p = false); widget.onPressed(); },
-    onTapCancel: () => setState(() => _p = false),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
-      width: double.infinity, height: 56,
-      decoration: BoxDecoration(
-        color: _p ? widget.navy.withValues(alpha: 0.85) : widget.navy,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(
-          color: Colors.black.withValues(alpha: _p ? 0.4 : 0.22),
-          blurRadius: _p ? 18 : 12, offset: const Offset(0, 5))]),
-      alignment: Alignment.center,
-      child: Text(widget.label, style: GoogleFonts.inter(
-        fontSize: 15, fontWeight: FontWeight.w600,
-        color: widget.white, letterSpacing: 0.2)),
-    ),
-  );
-}
-
-class _SecondaryButton extends StatefulWidget {
-  final String label;
-  final VoidCallback onPressed;
-  final Color navy, border, ink;
-  const _SecondaryButton({required this.label, required this.onPressed,
-      required this.navy, required this.border, required this.ink});
-
-  @override
-  State<_SecondaryButton> createState() => _SecondaryButtonState();
-}
-
-class _SecondaryButtonState extends State<_SecondaryButton> {
-  bool _p = false;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTapDown: (_) => setState(() => _p = true),
-    onTapUp: (_) { setState(() => _p = false); widget.onPressed(); },
-    onTapCancel: () => setState(() => _p = false),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 100),
-      width: double.infinity, height: 56,
-      decoration: BoxDecoration(
-        color: _p ? widget.navy.withValues(alpha: 0.1) : Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: _p ? widget.border.withValues(alpha: 0.8) : widget.border,
-          width: 1.5)),
-      alignment: Alignment.center,
-      child: Text(widget.label, style: GoogleFonts.inter(
-        fontSize: 15, fontWeight: FontWeight.w500,
-        color: widget.ink, letterSpacing: 0.2)),
-    ),
-  );
-}
-
-class _Orb extends StatelessWidget {
-  final Color color;
+// ── BLOB WIDGET ───────────────────────────────────────────────────────
+class _Blob extends StatelessWidget {
   final double size;
-  const _Orb({required this.color, required this.size});
+  final Color color;
+  const _Blob({required this.size, required this.color});
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: size, height: size,
-    decoration: BoxDecoration(shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [color, Colors.transparent])));
+  Widget build(BuildContext context) {
+    return Container(
+      width: size, height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
 }
 
-class _DotGridPainter extends CustomPainter {
+// ── FREELANCER CARDS ──────────────────────────────────────────────────
+class _FreelancerCards extends StatelessWidget {
+  final List<dynamic> freelancers;
+  const _FreelancerCards({super.key, required this.freelancers});
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = Colors.white.withValues(alpha: 0.05);
-    const s = 36.0;
-    for (double x = 0; x < size.width; x += s)
-      for (double y = 0; y < size.height; y += s)
-        canvas.drawCircle(Offset(x, y), 1.2, p);
+  Widget build(BuildContext context) {
+    if (freelancers.isEmpty) {
+      return Center(
+        child: Text('No freelancers yet',
+          style: GoogleFonts.inter(color: kIndigoLight, fontSize: 13)),
+      );
+    }
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(left: 20, right: 8),
+      itemCount: freelancers.length,
+      itemBuilder: (context, i) {
+        final f = freelancers[i];
+        final isLast = i == freelancers.length - 1;
+        return GestureDetector(
+          onTap: () => _showFreelancerSheet(context, f['id']),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: i == 0 ? 1.0 : 0.6,
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.72,
+              margin: EdgeInsets.only(right: isLast ? 0 : 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.07),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: _FreelancerCardContent(freelancer: f),
+            ),
+          ),
+        );
+      },
+    );
   }
+
+  void _showFreelancerSheet(BuildContext context, int id) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FreelancerDetailSheet(freelancerId: id),
+    );
+  }
+}
+
+// ── FREELANCER CARD CONTENT ───────────────────────────────────────────
+class _FreelancerCardContent extends StatelessWidget {
+  final Map<String, dynamic> freelancer;
+  const _FreelancerCardContent({required this.freelancer});
+
+  String _initials(String? nom) {
+    if (nom == null || nom.isEmpty) return '?';
+    final parts = nom.trim().split(' ');
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return nom[0].toUpperCase();
+  }
+
   @override
-  bool shouldRepaint(_) => false;
+  Widget build(BuildContext context) {
+    final utilisateur = freelancer['utilisateur'] as Map<String, dynamic>?;
+    final nom = utilisateur?['nom'] ?? 'Freelancer';
+    final prenom = utilisateur?['prenom'] ?? '';
+    final fullName = prenom.isNotEmpty ? '$prenom $nom' : nom;
+    final note = (freelancer['note_moyenne'] ?? 0).toDouble();
+    final photo = freelancer['photo_profil'];
+    final specialites = (freelancer['specialites'] as List<dynamic>?) ?? [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            // Avatar
+            Container(
+              width: 46, height: 46,
+              decoration: BoxDecoration(
+                color: kIndigo,
+                shape: BoxShape.circle,
+                border: Border.all(color: kIndigoLight, width: 2),
+              ),
+              child: photo != null
+                  ? ClipOval(child: CachedNetworkImage(
+                      imageUrl: 'http://127.0.0.1:8000/storage/$photo',
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => Center(
+                        child: Text(_initials(fullName),
+                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                      ),
+                    ))
+                  : Center(
+                      child: Text(_initials(fullName),
+                        style: GoogleFonts.inter(
+                          color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700,
+                        )),
+                    ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(fullName,
+                    style: GoogleFonts.inter(
+                      fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(utilisateur?['role'] ?? 'Freelancer',
+                    style: GoogleFonts.inter(fontSize: 10, color: kIndigoLight)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Verified badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: kSuccess.withValues(alpha: 0.15),
+            border: Border.all(color: kSuccess.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.verified, size: 10, color: Color(0xFF34D399)),
+              const SizedBox(width: 3),
+              Text('VERIFIED',
+                style: GoogleFonts.inter(
+                  fontSize: 8, fontWeight: FontWeight.w700, color: const Color(0xFF34D399),
+                )),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Rating
+        Row(
+          children: [
+            ...List.generate(5, (i) => Icon(
+              i < note.round() ? Icons.star : Icons.star_border,
+              size: 12, color: const Color(0xFFFCD34D),
+            )),
+            const SizedBox(width: 4),
+            Text(note.toStringAsFixed(1),
+              style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFFFCD34D))),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Speciality tags
+        if (specialites.isNotEmpty)
+          Wrap(
+            spacing: 4, runSpacing: 4,
+            children: specialites.take(3).map((s) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(s['nom'] ?? '',
+                style: GoogleFonts.inter(fontSize: 8, color: const Color(0xFFC7D2FE))),
+            )).toList(),
+          ),
+        const Spacer(),
+        // CTA
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: kIndigo,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text('View Profile',
+              style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white,
+              )),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── JOB CARDS ─────────────────────────────────────────────────────────
+class _JobCards extends StatelessWidget {
+  final List<dynamic> demandes;
+  const _JobCards({super.key, required this.demandes});
+
+  @override
+  Widget build(BuildContext context) {
+    if (demandes.isEmpty) {
+      return Center(
+        child: Text('No jobs posted yet',
+          style: GoogleFonts.inter(color: kIndigoLight, fontSize: 13)),
+      );
+    }
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(left: 20, right: 8),
+      itemCount: demandes.length,
+      itemBuilder: (context, i) {
+        final d = demandes[i];
+        final isLast = i == demandes.length - 1;
+        return GestureDetector(
+          onTap: () => _showJobSheet(context, d),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: i == 0 ? 1.0 : 0.6,
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.72,
+              margin: EdgeInsets.only(right: isLast ? 0 : 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.07),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: _JobCardContent(demande: d),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showJobSheet(BuildContext context, Map<String, dynamic> demande) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _JobDetailSheet(demande: demande),
+    );
+  }
+}
+
+// ── JOB CARD CONTENT ──────────────────────────────────────────────────
+class _JobCardContent extends StatelessWidget {
+  final Map<String, dynamic> demande;
+  const _JobCardContent({required this.demande});
+
+  @override
+  Widget build(BuildContext context) {
+    final client = demande['client'] as Map<String, dynamic>?;
+    final utilisateur = client?['utilisateur'] as Map<String, dynamic>?;
+    final clientName = utilisateur?['nom'] ?? 'Client';
+    final budget = demande['budget'];
+    final deadline = demande['deadline'];
+    final description = demande['description'] ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Status badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: kSuccess.withValues(alpha: 0.15),
+            border: Border.all(color: kSuccess.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 5, height: 5,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF34D399), shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text('OPEN',
+                style: GoogleFonts.inter(
+                  fontSize: 8, fontWeight: FontWeight.w700,
+                  color: const Color(0xFF34D399),
+                )),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Title / description
+        Text(
+          description.length > 60 ? '${description.substring(0, 60)}...' : description,
+          style: GoogleFonts.inter(
+            fontSize: 13, fontWeight: FontWeight.w700,
+            color: Colors.white, height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Budget + deadline row
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              budget != null ? '${budget.toString()} DZD' : 'Budget TBD',
+              style: GoogleFonts.inter(
+                fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white,
+              ),
+            ),
+            Text(
+              deadline != null ? deadline.toString().substring(0, 10) : '',
+              style: GoogleFonts.inter(fontSize: 9, color: kIndigoLight),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Client row
+        Row(
+          children: [
+            Container(
+              width: 20, height: 20,
+              decoration: const BoxDecoration(
+                color: kIndigoMed, shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  clientName.isNotEmpty ? clientName[0].toUpperCase() : 'C',
+                  style: GoogleFonts.inter(
+                    color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text('Posted by $clientName',
+              style: GoogleFonts.inter(fontSize: 9, color: kIndigoLight)),
+          ],
+        ),
+        const Spacer(),
+        // CTA
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: kIndigo,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text('View Details',
+              style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white,
+              )),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── FREELANCER DETAIL BOTTOM SHEET ────────────────────────────────────
+class _FreelancerDetailSheet extends StatefulWidget {
+  final int freelancerId;
+  const _FreelancerDetailSheet({required this.freelancerId});
+
+  @override
+  State<_FreelancerDetailSheet> createState() => _FreelancerDetailSheetState();
+}
+
+class _FreelancerDetailSheetState extends State<_FreelancerDetailSheet> {
+  Map<String, dynamic>? _freelancer;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await ApiService.getFreelancer(widget.freelancerId);
+      if (mounted) setState(() { _freelancer = data; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _initials(String? nom) {
+    if (nom == null || nom.isEmpty) return '?';
+    final parts = nom.trim().split(' ');
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return nom[0].toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      builder: (_, controller) => Container(
+        decoration: const BoxDecoration(
+          color: kBg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: kIndigo))
+            : _freelancer == null
+                ? Center(
+                    child: Text('Could not load profile',
+                      style: GoogleFonts.inter(color: kText2)))
+                : _buildContent(controller),
+      ),
+    );
+  }
+
+  Widget _buildContent(ScrollController controller) {
+    final f = _freelancer!;
+    final utilisateur = f['utilisateur'] as Map<String, dynamic>?;
+    final nom = utilisateur?['nom'] ?? '';
+    final prenom = utilisateur?['prenom'] ?? '';
+    final fullName = prenom.isNotEmpty ? '$prenom $nom' : nom;
+    final bio = f['bio'] ?? '';
+    final note = (f['note_moyenne'] ?? 0).toDouble();
+    final photo = f['photo_profil'];
+    final specialites = (f['specialites'] as List<dynamic>?) ?? [];
+    final evaluations = (f['evaluations'] as List<dynamic>?) ?? [];
+
+    return ListView(
+      controller: controller,
+      children: [
+        // Handle bar
+        Center(
+          child: Container(
+            margin: const EdgeInsets.only(top: 12, bottom: 8),
+            width: 40, height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        // Header
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [kIndigoDark, kIndigo],
+            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              // Avatar
+              Container(
+                width: 72, height: 72,
+                decoration: BoxDecoration(
+                  color: kIndigoMed,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: kIndigoLight, width: 2.5),
+                ),
+                child: photo != null
+                    ? ClipOval(child: CachedNetworkImage(
+                        imageUrl: 'http://127.0.0.1:8000/storage/$photo',
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Center(
+                          child: Text(_initials(fullName),
+                            style: const TextStyle(
+                              color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold,
+                            )),
+                        ),
+                      ))
+                    : Center(
+                        child: Text(_initials(fullName),
+                          style: GoogleFonts.inter(
+                            color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700,
+                          )),
+                      ),
+              ),
+              const SizedBox(height: 12),
+              Text(fullName,
+                style: GoogleFonts.inter(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white,
+                )),
+              const SizedBox(height: 4),
+              // Rating row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ...List.generate(5, (i) => Icon(
+                    i < note.round() ? Icons.star : Icons.star_border,
+                    size: 14, color: const Color(0xFFFCD34D),
+                  )),
+                  const SizedBox(width: 6),
+                  Text('${note.toStringAsFixed(1)} · ${evaluations.length} reviews',
+                    style: GoogleFonts.inter(fontSize: 11, color: kIndigoLight)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Stats row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _StatChip(label: 'Reviews', value: '${evaluations.length}'),
+                  _StatChip(label: 'Rating', value: note.toStringAsFixed(1)),
+                  _StatChip(label: 'Skills', value: '${specialites.length}'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // Body
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Bio
+              if (bio.isNotEmpty) ...[
+                Text('About',
+                  style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: kText1,
+                  )),
+                const SizedBox(height: 8),
+                Text(bio,
+                  style: GoogleFonts.inter(
+                    fontSize: 13, color: kText2, height: 1.5,
+                  )),
+                const SizedBox(height: 20),
+              ],
+              // Specialities
+              if (specialites.isNotEmpty) ...[
+                Text('Specialities',
+                  style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: kText1,
+                  )),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6, runSpacing: 6,
+                  children: specialites.map((s) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: kIndigoSoft,
+                      border: Border.all(color: const Color(0xFFE0E7FF)),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(s['nom'] ?? '',
+                      style: GoogleFonts.inter(
+                        fontSize: 11, fontWeight: FontWeight.w600, color: kIndigo,
+                      )),
+                  )).toList(),
+                ),
+                const SizedBox(height: 20),
+              ],
+              // Evaluations
+              if (evaluations.isNotEmpty) ...[
+                Text('Reviews',
+                  style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: kText1,
+                  )),
+                const SizedBox(height: 10),
+                ...evaluations.take(3).map((e) => _EvaluationTile(evaluation: e)),
+              ],
+              const SizedBox(height: 16),
+              // CTA
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.pushNamed(context, '/login');
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kIndigo,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: Text('Sign in to Contact',
+                    style: GoogleFonts.inter(
+                      fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white,
+                    )),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── JOB DETAIL BOTTOM SHEET ───────────────────────────────────────────
+class _JobDetailSheet extends StatelessWidget {
+  final Map<String, dynamic> demande;
+  const _JobDetailSheet({required this.demande});
+
+  @override
+  Widget build(BuildContext context) {
+    final client = demande['client'] as Map<String, dynamic>?;
+    final utilisateur = client?['utilisateur'] as Map<String, dynamic>?;
+    final clientName = utilisateur?['nom'] ?? 'Client';
+    final budget = demande['budget'];
+    final deadline = demande['deadline'];
+    final description = demande['description'] ?? '';
+    final statut = demande['statut'] ?? 'ouverte';
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      maxChildSize: 0.9,
+      minChildSize: 0.4,
+      builder: (_, controller) => Container(
+        decoration: const BoxDecoration(
+          color: kBg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: ListView(
+          controller: controller,
+          children: [
+            // Handle
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            // Header
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [kIndigoDark, kIndigo],
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Status badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: kSuccess.withValues(alpha: 0.2),
+                      border: Border.all(color: kSuccess.withValues(alpha: 0.5)),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(statut.toUpperCase(),
+                      style: GoogleFonts.inter(
+                        fontSize: 9, fontWeight: FontWeight.w700,
+                        color: const Color(0xFF34D399),
+                      )),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(description,
+                    style: GoogleFonts.inter(
+                      fontSize: 16, fontWeight: FontWeight.w700,
+                      color: Colors.white, height: 1.3,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _InfoChip(
+                        icon: Icons.attach_money,
+                        label: budget != null ? '${budget.toString()} DZD' : 'TBD',
+                      ),
+                      const SizedBox(width: 10),
+                      if (deadline != null)
+                        _InfoChip(
+                          icon: Icons.calendar_today,
+                          label: deadline.toString().substring(0, 10),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            // Client info
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Posted by',
+                    style: GoogleFonts.inter(
+                      fontSize: 14, fontWeight: FontWeight.w700, color: kText1,
+                    )),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40, height: 40,
+                        decoration: const BoxDecoration(
+                          color: kIndigoMed, shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            clientName.isNotEmpty ? clientName[0].toUpperCase() : 'C',
+                            style: GoogleFonts.inter(
+                              color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(clientName,
+                            style: GoogleFonts.inter(
+                              fontSize: 14, fontWeight: FontWeight.w700, color: kText1,
+                            )),
+                          Text('Client',
+                            style: GoogleFonts.inter(fontSize: 11, color: kText2)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.pushNamed(context, '/login');
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kIndigo,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text('Sign in to Apply',
+                        style: GoogleFonts.inter(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white,
+                        )),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── HELPER WIDGETS ────────────────────────────────────────────────────
+class _StatChip extends StatelessWidget {
+  final String label, value;
+  const _StatChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(value,
+          style: GoogleFonts.inter(
+            fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white,
+          )),
+        Text(label,
+          style: GoogleFonts.inter(fontSize: 9, color: kIndigoLight)),
+      ],
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _InfoChip({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: kIndigoLight),
+          const SizedBox(width: 5),
+          Text(label,
+            style: GoogleFonts.inter(fontSize: 10, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+class _EvaluationTile extends StatelessWidget {
+  final Map<String, dynamic> evaluation;
+  const _EvaluationTile({required this.evaluation});
+
+  @override
+  Widget build(BuildContext context) {
+    final client = evaluation['client'] as Map<String, dynamic>?;
+    final utilisateur = client?['utilisateur'] as Map<String, dynamic>?;
+    final nom = utilisateur?['nom'] ?? 'Client';
+    final note = evaluation['note'] ?? 0;
+    final commentaire = evaluation['commentaire'] ?? '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kSurface,
+        border: Border.all(color: const Color(0xFFE0E7FF)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(nom,
+                style: GoogleFonts.inter(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: kText1,
+                )),
+              Row(
+                children: List.generate(5, (i) => Icon(
+                  i < note ? Icons.star : Icons.star_border,
+                  size: 12, color: const Color(0xFFFCD34D),
+                )),
+              ),
+            ],
+          ),
+          if (commentaire.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(commentaire,
+              style: GoogleFonts.inter(fontSize: 11, color: kText2, height: 1.4)),
+          ],
+        ],
+      ),
+    );
+  }
 }

@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../evaluations/evaluation_screen.dart';
+import '../../models/freelancer.dart';
+import '../../models/evaluation.dart';
 
 class FreelancerProfileScreen extends StatefulWidget {
   final int id;
@@ -26,9 +28,10 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   static const Color _muted   = Color(0xFF64748B);
   static const Color _border  = Color(0xFFE2E8F0);
   
-  Map<String, dynamic>? _data;
+  Freelancer? _freelancer;
   bool _loading = true;
   bool _isFavorite = false;
+  String? _error;
   
   // For animations
   late AnimationController _animationController;
@@ -61,15 +64,30 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    
     try {
-      final d = await ApiService.getFreelancer(widget.id);
+      final result = await ApiService.getFreelancer(widget.id);
+      if (result['success']) {
+        setState(() {
+          _freelancer = result['freelancer'];
+          _loading = false;
+        });
+        _animationController.forward();
+      } else {
+        setState(() {
+          _error = result['message'];
+          _loading = false;
+        });
+      }
+    } catch (e) {
       setState(() {
-        _data = d;
+        _error = 'Erreur de connexion: $e';
         _loading = false;
       });
-      _animationController.forward();
-    } catch (e) {
-      setState(() => _loading = false);
     }
   }
 
@@ -97,7 +115,7 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
       );
     }
 
-    if (_data == null) {
+    if (_error != null || _freelancer == null) {
       return Scaffold(
         backgroundColor: _bg,
         body: Center(
@@ -130,7 +148,7 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Ce profil n\'existe pas ou a été supprimé',
+                  _error ?? 'Ce profil n\'existe pas ou a été supprimé',
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     color: _muted,
@@ -173,16 +191,18 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
       );
     }
 
-    final d = _data!;
-    final nom = d['utilisateur']?['nom'] ?? 'Freelancer';
-    final email = d['utilisateur']?['email'] ?? '';
-    final note = (d['note_moyenne'] ?? 0).toDouble();
-    final totalEvaluations = (d['evaluations'] as List?)?.length ?? 0;
-    final photo = d['photo_url'];
-    final bio = d['bio'] ?? '';
-    final portfolio = d['portfolio'] ?? '';
-    final specs = (d['specialites'] as List?) ?? [];
-    final evals = (d['evaluations'] as List?) ?? [];
+    final freelancer = _freelancer!;
+    final nom = freelancer.utilisateur.nom;
+    final prenom = freelancer.utilisateur.prenom;
+    final fullName = prenom != null && prenom.isNotEmpty ? '$prenom $nom' : nom;
+    final email = freelancer.utilisateur.email;
+    final note = freelancer.noteMoyenne;
+    final totalEvaluations = freelancer.evaluations?.length ?? 0;
+    final photo = freelancer.photoUrl;
+    final bio = freelancer.bio ?? '';
+    final portfolio = freelancer.portfolio ?? '';
+    final specs = freelancer.specialites;
+    final evals = freelancer.evaluations ?? [];
     final auth = context.read<AuthProvider>();
 
     return Scaffold(
@@ -295,11 +315,23 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                           ),
                                         ],
                                       ),
-                                      child: photo != null
+                                      child: photo != null && photo.isNotEmpty
                                           ? ClipOval(
                                               child: Image.network(
                                                 photo,
                                                 fit: BoxFit.cover,
+                                                errorBuilder: (context, error, stackTrace) {
+                                                  return Center(
+                                                    child: Text(
+                                                      nom.isNotEmpty ? nom[0].toUpperCase() : '?',
+                                                      style: GoogleFonts.cormorantGaramond(
+                                                        fontSize: 36,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: _navy,
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
                                               ),
                                             )
                                           : Center(
@@ -317,7 +349,7 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                     
                                     // Name
                                     Text(
-                                      nom,
+                                      fullName,
                                       style: GoogleFonts.cormorantGaramond(
                                         fontSize: 24,
                                         fontWeight: FontWeight.w700,
@@ -332,13 +364,13 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         ...List.generate(5, (i) {
-                                          return Icon(
-                                            i < note.floor()
-                                                ? Icons.star_rounded
-                                                : (i < note ? Icons.star_half_rounded : Icons.star_border_rounded),
-                                            color: _orange,
-                                            size: 20,
-                                          );
+                                          if (i < note.floor()) {
+                                            return Icon(Icons.star_rounded, color: _orange, size: 20);
+                                          } else if (i < note) {
+                                            return Icon(Icons.star_half_rounded, color: _orange, size: 20);
+                                          } else {
+                                            return Icon(Icons.star_border_rounded, color: _orange, size: 20);
+                                          }
                                         }),
                                         const SizedBox(width: 8),
                                         Container(
@@ -397,18 +429,27 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                   value: '${specs.length}',
                                   label: 'Spécialités',
                                   icon: Icons.work_outline_rounded,
+                                  navy: _navy,
+                                  ink: _ink,
+                                  muted: _muted,
                                 ),
                                 Container(width: 1, height: 36, color: _border),
                                 _StatItem(
                                   value: note.toStringAsFixed(1),
                                   label: 'Note',
                                   icon: Icons.star_rounded,
+                                  navy: _navy,
+                                  ink: _ink,
+                                  muted: _muted,
                                 ),
                                 Container(width: 1, height: 36, color: _border),
                                 _StatItem(
                                   value: '$totalEvaluations',
                                   label: 'Avis',
                                   icon: Icons.chat_bubble_outline_rounded,
+                                  navy: _navy,
+                                  ink: _ink,
+                                  muted: _muted,
                                 ),
                               ],
                             ),
@@ -514,6 +555,9 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                             _buildSection(
                               title: 'À propos',
                               icon: Icons.info_outline,
+                              navy: _navy,
+                              ink: _ink,
+                              border: _border,
                               child: Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
@@ -539,6 +583,9 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                             _buildSection(
                               title: 'Portfolio',
                               icon: Icons.link_outlined,
+                              navy: _navy,
+                              ink: _ink,
+                              border: _border,
                               child: GestureDetector(
                                 onTap: () {
                                   // Open URL
@@ -579,6 +626,9 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                             _buildSection(
                               title: 'Spécialités',
                               icon: Icons.sell_outlined,
+                              navy: _navy,
+                              ink: _ink,
+                              border: _border,
                               child: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
@@ -596,7 +646,7 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                       ),
                                     ),
                                     child: Text(
-                                      s['nom_specialite'] ?? '',
+                                      s.nom,
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
                                         color: _navy,
@@ -614,11 +664,24 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                           _buildSection(
                             title: 'Avis clients',
                             icon: Icons.rate_review_outlined,
+                            navy: _navy,
+                            ink: _ink,
+                            border: _border,
                             badge: '${evals.length}',
                             child: evals.isEmpty
                                 ? _buildEmptyEvaluations()
                                 : Column(
-                                    children: evals.map((e) => _EvalCard(e: e)).toList(),
+                                    children: evals.map((evaluation) {
+                                      return _EvalCardFromModel(
+                                        evaluation: evaluation,
+                                        navy: _navy,
+                                        orange: _orange,
+                                        white: _white,
+                                        ink: _ink,
+                                        muted: _muted,
+                                        border: _border,
+                                      );
+                                    }).toList(),
                                   ),
                           ),
 
@@ -633,6 +696,10 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                     label: 'Message',
                                     icon: Icons.message_outlined,
                                     isOutlined: true,
+                                    navy: _navy,
+                                    white: _white,
+                                    muted: _muted,
+                                    border: _border,
                                     onPressed: () {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -656,6 +723,10 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                                     label: 'Contacter',
                                     icon: Icons.handshake_outlined,
                                     isOutlined: false,
+                                    navy: _navy,
+                                    white: _white,
+                                    muted: _muted,
+                                    border: _border,
                                     onPressed: () {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -681,13 +752,17 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                               icon: Icons.star_outline,
                               isOutlined: false,
                               fullWidth: true,
+                              navy: _navy,
+                              white: _white,
+                              muted: _muted,
+                              border: _border,
                               onPressed: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => EvaluationScreen(
                                       freelancerId: widget.id,
-                                      freelancerNom: nom,
+                                      freelancerNom: fullName,
                                     ),
                                   ),
                                 ).then((_) => _load());
@@ -711,6 +786,9 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
     required String title,
     required IconData icon,
     required Widget child,
+    required Color navy,
+    required Color ink,
+    required Color border,
     String? badge,
   }) {
     return Column(
@@ -723,10 +801,10 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: _navy.withOpacity(0.07),
+                  color: navy.withOpacity(0.07),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, color: _navy, size: 15),
+                child: Icon(icon, color: navy, size: 15),
               ),
               const SizedBox(width: 10),
               Text(
@@ -734,7 +812,7 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: _ink,
+                  color: ink,
                 ),
               ),
               if (badge != null) ...[
@@ -742,14 +820,14 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: _navy.withOpacity(0.07),
+                    color: navy.withOpacity(0.07),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     badge,
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: _navy,
+                      color: navy,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -768,6 +846,10 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
     required IconData icon,
     required bool isOutlined,
     required VoidCallback onPressed,
+    required Color navy,
+    required Color white,
+    required Color muted,
+    required Color border,
     bool fullWidth = false,
   }) {
     if (isOutlined) {
@@ -777,19 +859,19 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
           width: fullWidth ? double.infinity : null,
           padding: const EdgeInsets.symmetric(vertical: 13),
           decoration: BoxDecoration(
-            border: Border.all(color: _border),
+            border: Border.all(color: border),
             borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: _muted, size: 16),
+              Icon(icon, color: muted, size: 16),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: GoogleFonts.inter(
-                  color: _muted,
+                  color: muted,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -806,11 +888,11 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
         width: fullWidth ? double.infinity : null,
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: _navy,
+          color: navy,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: _navy.withOpacity(0.22),
+              color: navy.withOpacity(0.22),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -820,12 +902,12 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: _white, size: 16),
+            Icon(icon, color: white, size: 16),
             const SizedBox(width: 8),
             Text(
               label,
               style: GoogleFonts.inter(
-                color: _white,
+                color: white,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -887,25 +969,31 @@ class _FreelancerProfileScreenState extends State<FreelancerProfileScreen>
 class _StatItem extends StatelessWidget {
   final String value, label;
   final IconData icon;
+  final Color navy;
+  final Color ink;
+  final Color muted;
 
   const _StatItem({
     required this.value,
     required this.label,
     required this.icon,
+    required this.navy,
+    required this.ink,
+    required this.muted,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: _FreelancerProfileScreenState._navy, size: 17),
+        Icon(icon, color: navy, size: 17),
         const SizedBox(height: 7),
         Text(
           value,
           style: GoogleFonts.cormorantGaramond(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: _FreelancerProfileScreenState._ink,
+            color: ink,
           ),
         ),
         const SizedBox(height: 2),
@@ -913,7 +1001,7 @@ class _StatItem extends StatelessWidget {
           label,
           style: GoogleFonts.inter(
             fontSize: 11,
-            color: _FreelancerProfileScreenState._muted,
+            color: muted,
           ),
         ),
       ],
@@ -921,15 +1009,28 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-// ── Evaluation Card ────────────────────────────────────────────────────────
+// ── Evaluation Card from Model ────────────────────────────────────────────
 
-class _EvalCard extends StatelessWidget {
-  final Map<String, dynamic> e;
+class _EvalCardFromModel extends StatelessWidget {
+  final Evaluation evaluation;
+  final Color navy;
+  final Color orange;
+  final Color white;
+  final Color ink;
+  final Color muted;
+  final Color border;
 
-  const _EvalCard({required this.e});
+  const _EvalCardFromModel({
+    required this.evaluation,
+    required this.navy,
+    required this.orange,
+    required this.white,
+    required this.ink,
+    required this.muted,
+    required this.border,
+  });
 
-  String _formatDate(String? dateStr) {
-    if (dateStr == null) return '';
+  String _formatDate(String dateStr) {
     try {
       final date = DateTime.parse(dateStr);
       final now = DateTime.now();
@@ -946,24 +1047,24 @@ class _EvalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final client = e['client'] ?? {};
+    final client = evaluation.client ?? {};
     final utilisateur = client['utilisateur'] ?? {};
     final nom = utilisateur['nom'] ?? 'Client';
     final prenom = utilisateur['prenom'] ?? '';
-    final note = e['note'] ?? 0;
-    final comment = e['commentaire'] ?? '';
-    final date = e['created_at'] ?? e['date'];
+    final note = evaluation.note;
+    final comment = evaluation.commentaire ?? '';
+    final date = evaluation.dateEvaluation;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _FreelancerProfileScreenState._white,
+        color: white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _FreelancerProfileScreenState._border, width: 1.5),
+        border: Border.all(color: border, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: _FreelancerProfileScreenState._navy.withOpacity(0.05),
+            color: navy.withOpacity(0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -979,10 +1080,10 @@ class _EvalCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: _FreelancerProfileScreenState._navy.withOpacity(0.07),
+                  color: navy.withOpacity(0.07),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: _FreelancerProfileScreenState._navy.withOpacity(0.2),
+                    color: navy.withOpacity(0.2),
                     width: 1.5,
                   ),
                 ),
@@ -992,7 +1093,7 @@ class _EvalCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: _FreelancerProfileScreenState._navy,
+                    color: navy,
                   ),
                 ),
               ),
@@ -1008,14 +1109,14 @@ class _EvalCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: _FreelancerProfileScreenState._ink,
+                        color: ink,
                       ),
                     ),
                     Text(
-                      _formatDate(date.toString()),
+                      _formatDate(date),
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: _FreelancerProfileScreenState._muted,
+                        color: muted,
                       ),
                     ),
                   ],
@@ -1026,14 +1127,14 @@ class _EvalCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: _FreelancerProfileScreenState._navy.withOpacity(0.07),
+                  color: navy.withOpacity(0.07),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.star_rounded,
-                      color: _FreelancerProfileScreenState._orange,
+                      color: orange,
                       size: 14,
                     ),
                     const SizedBox(width: 4),
@@ -1042,7 +1143,7 @@ class _EvalCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
-                        color: _FreelancerProfileScreenState._navy,
+                        color: navy,
                       ),
                     ),
                   ],
@@ -1058,13 +1159,13 @@ class _EvalCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFF),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _FreelancerProfileScreenState._border),
+                border: Border.all(color: border),
               ),
               child: Text(
                 comment,
                 style: GoogleFonts.inter(
                   fontSize: 13,
-                  color: _FreelancerProfileScreenState._ink,
+                  color: ink,
                   height: 1.5,
                 ),
               ),
