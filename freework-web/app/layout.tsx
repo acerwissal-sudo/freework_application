@@ -1,18 +1,24 @@
-import type { Metadata } from "next"
-import { Inter } from "next/font/google"
-import "./globals.css"
-
-const inter = Inter({ subsets: ["latin"] })
+import type { Metadata } from 'next';
+import { AuthProvider } from '@/contexts/AuthContext';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "FreeWork DZ — Algeria's Freelance Marketplace",
-  description: "Connect with top Algerian freelancers or find your next project",
-}
+  title: 'FreeWorkDZ | Algerian Freelance Marketplace',
+  description: "Connect with top talent in Algeria's 58 wilayas.",
+};
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en">
-      <body className={inter.className}>{children}</body>
+    <html lang="fr">
+      <body className="antialiased bg-[#0A0F2C] text-white selection:bg-blue-500/30">
+        <AuthProvider>
+          {children}
+        </AuthProvider>
+      </body>
     </html>
-  )
+  );
 }

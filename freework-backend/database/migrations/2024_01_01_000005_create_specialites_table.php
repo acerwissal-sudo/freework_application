@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('specialites', function (Blueprint $table) {
             $table->id();
-            $table->string('nom');
+            $table->string('nom'); // Matches the document's 'nom' requirement
+            $table->string('description')->nullable(); // Added for frontend compatibility
             $table->timestamps();
         });
     }

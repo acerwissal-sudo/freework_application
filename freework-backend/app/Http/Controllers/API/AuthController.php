@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Utilisateur;
 use App\Models\Client;
 use App\Models\Freelancer;
-use App\Models\Administrateur;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
@@ -19,8 +19,6 @@ class AuthController extends Controller
             'prenom'       => 'nullable|string|max:255',
             'email'        => 'required|email|unique:utilisateurs,email',
             'mot_de_passe' => 'required|string|min:6',
-            'num_tel'      => 'nullable|string',
-            'adresse'      => 'nullable|string',
             'role'         => 'required|in:client,freelancer',
         ]);
 
@@ -29,8 +27,6 @@ class AuthController extends Controller
             'prenom'           => $request->prenom,
             'email'            => $request->email,
             'mot_de_passe'     => Hash::make($request->mot_de_passe),
-            'num_tel'          => $request->num_tel,
-            'adresse'          => $request->adresse,
             'role'             => $request->role,
             'date_inscription' => now(),
         ]);
@@ -44,7 +40,11 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('freework_token')->plainTextToken;
+        // Web Logic: Logs in the session
+        Auth::login($user);
+
+        // App Logic: Generates the token
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success' => true,
@@ -70,8 +70,12 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $user->tokens()->delete();
-        $token = $user->createToken('freework_token')->plainTextToken;
+        // 1. Session-based Auth (Next.js Cookies)
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        // 2. Token-based Auth (Mobile Apps)
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success' => true,
@@ -82,7 +86,14 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        // Delete current token if used
+        if ($request->user()->currentAccessToken()) {
+            $request->user()->currentAccessToken()->delete();
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return response()->json([
             'success' => true,

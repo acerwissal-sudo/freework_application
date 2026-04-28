@@ -6,44 +6,43 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Stateful Domains — for cookie-based auth (Wissal's React web app)
+    | Stateful Domains
     |--------------------------------------------------------------------------
+    | Requests from these domains will receive cookie-based authentication.
+    | We explicitly include the IP address and Port for your Next.js app.
     */
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,localhost:5173,127.0.0.1,127.0.0.1:8000',
-        env('APP_URL') ? ','.parse_url(env('APP_URL'), PHP_URL_HOST) : ''
-    ))),
+
+    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', '127.0.0.1:3000,localhost:3000,127.0.0.1:8000,localhost:8000')),
 
     /*
     |--------------------------------------------------------------------------
-    | Guards — both web (cookies) and api (tokens) work simultaneously
+    | Sanctum Guards
     |--------------------------------------------------------------------------
+    | This determines which guard will be used when authenticating users.
     */
-    'guard' => ['web', 'api'],
+
+    'guard' => ['web'],
 
     /*
     |--------------------------------------------------------------------------
-    | Token expiration — null means tokens never expire
+    | Expiration Minutes
     |--------------------------------------------------------------------------
     */
+
     'expiration' => null,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Token prefix
-    |--------------------------------------------------------------------------
-    */
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
 
     /*
     |--------------------------------------------------------------------------
     | Sanctum Middleware
     |--------------------------------------------------------------------------
+    | When authenticating, Sanctum will utilize these middleware.
     */
+
     'middleware' => [
         'authenticate_session' => Laravel\Sanctum\Http\Middleware\AuthenticateSession::class,
-        'encrypt_cookies'      => Illuminate\Cookie\Middleware\EncryptCookies::class,
+        'encrypt_cookies' => \Illuminate\Cookie\Middleware\EncryptCookies::class,
         'validate_csrf_token'  => Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
     ],
 
